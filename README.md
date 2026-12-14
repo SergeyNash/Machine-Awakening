@@ -1,10 +1,21 @@
-# Machine Awakening · 1.6.1
+# Machine Awakening · 1.7
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v1.6.1/machine-awakening-v1.6.1.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v1.7/machine-awakening-v1.7.sfc) · [Проверки](RELEASE.md)
 
-![Четыре уровня](screenshots/v1.6.png)
+[Видео из Snes9x, 23 секунды](https://github.com/SergeyNash/Machine-Awakening/releases/download/v1.7/walk-v1.7.mp4) · [Снимки Mesen CE](screenshots/v1.7.png)
 
-[Видео из Snes9x — подход к прессу и переход между секциями](screenshots/walk-v1.6.1.mp4)
+![Четыре механизма](screenshots/v1.7.png)
+
+## Что попробовать в 1.7
+
+Можно пройти мимо пульта и вернуться пешком. До настройки проход перекрывает сам механизм. Внутри уровня можно пересекать границы секций в обе стороны даже в прыжке. Ритм и состояние узла сохраняются.
+
+| Где | Как пройти |
+|---|---|
+| SERVICE · SIGNAL | За разрывом лента несёт вправо. Отпустите крестовину, чтобы прокатиться. Движение влево замедляется |
+| REACTOR · LIFT | Прыгайте с края на лифт внизу шахты. Дождитесь подъёма и прыгайте к площадке перед прессом |
+| FOUNDRY · UNISON | П1 задаёт удары первого пресса и разряды на полосе пола. Дождитесь паузы или перепрыгните разряд кнопкой B |
+| OVERDRIVE · OFFSET | П2 одновременно включает второй пресс и вертикальный лазер. Пунктир предупреждает о включении. Дождитесь отключения луча |
 
 ## Как пройти под прессом
 

@@ -148,6 +148,27 @@ def robot_tiles():
                          '0013310000111100','0011110000000000']
     blink = pixels[:4]+['0001431111111000','0001431777711000']+pixels[6:]
     sprites += (flash, vapour, run, blink)
+    # Slots 48-51: belt tread with a moving chevron.
+    for offset in range(0,8,2):
+        belt = ['5555555555555555']
+        for y in range(7):
+            belt.append(''.join('8' if (x+abs(y-3)-offset)%8 < 3 else '1'
+                                for x in range(16)))
+        sprites += (belt+['3222222332222223','2155511221555112',
+                         '2133311221333112','1111111111111111']+['0'*16]*4,)
+    for phase in range(2):
+        arc=[''.join('5' if y==6+abs((x+phase*3)%8-4) else
+                     '7' if y==7+abs((x+phase*3)%8-4) else '0'
+                     for x in range(16)) for y in range(16)]
+        sprites += (arc,)
+    beam=['000001a555a10000','000000a858a00000']*8
+    aim=['0000000880000000']*3+['0'*16]*5
+    warning=['0'*16]*13+['8880111188801111']*3
+    lift=['5555555555555555','7777777777777777','3333333333333333',
+          '1222222222222221','1222882222228821','1228228222282221',
+          '1282222822822221','1111111111111111','0033444444443300',
+          '0001222222221000']+['0'*16]*6
+    sprites += (beam,aim*2,warning,lift)
     for slot, sprite in enumerate(sprites):
         for y in (0, 8):
             for x in (0, 8):

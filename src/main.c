@@ -110,6 +110,7 @@ static u16 spriteSlot(u16 slot)
 // twice in its byte. Only Y writes the player's draft into the mix.
 static u8 mix[32], bank, pulse, frameInBeat, layers, finished;
 static u8 programmed;
+static s16 oldDeckY;
 static u8 voice[8] = {0, 5, 10, 11, 12, 9, 2, 1};
 static u8 pan[8] = {8, 5, 9, 11, 6, 9, 8, 10};
 static u8 riff[16] = {4,4,6,4, 4,8,6,4, 3,3,6,3, 4,6,3,6};
@@ -422,7 +423,7 @@ static void section(u16 next, u16 index)
 {
     u16 id;
     u8 j, instrumentId;
-    for (id = 4; id <= 308; id += 4)
+    for (id = 4; id <= 340; id += 4)
         oamSetVisible(id, OBJ_HIDE);
     room = next;
     partIndex = index;
@@ -469,7 +470,12 @@ static void section(u16 next, u16 index)
         deckOn = 0;
         doorOpen = room != 9;
     }
-    if (tracks)
+    if (room == 5)
+    {
+        deck = 232;
+        deckY = FLOOR_Y - travel(tick)*4;
+    }
+    else if (tracks)
         deck += travel(tick);
     if (tracks == 2)
         farDeck -= travel(farTick);
@@ -507,7 +513,7 @@ static void enterRoom(u16 next)
     else
     {
         u16 id;
-        for (id = 0; id <= 308; id += 4)
+        for (id = 0; id <= 340; id += 4)
             oamSetVisible(id, OBJ_HIDE);
         bgSetDisable(2);
         room = next;
@@ -614,9 +620,49 @@ static void hatch(u16 base, s16 left, u16 time)
     }
 }
 
+// Conductive floor follows press A, light curtain follows press B.
+// The same masks drive the warning, sound, rendering and collision.
+static u8 fieldState(void)
+{
+    u8 mask;
+    if (room != 7 && room != 10)
+        return 0;
+    if (locked ? !playing : !configured)
+        return 0;
+    mask = notes[room == 7 ? 0 : 1];
+    if (mask & bit[beat])
+        return 2;
+    if (sub >= 13 && (mask & bit[(beat+1)&(steps-1)]))
+        return 1;
+    return 0;
+}
+
+static u8 fieldContact(void)
+{
+    if (fieldState() != 2)
+        return 0;
+    if (room == 7)
+        return x+13 > 336 && x+3 < 368 && y > 168*SUBPIXELS;
+    return x+13 > 358 && x+3 < 362;
+}
+
 static void drawTraps(void)
 {
     u16 i;
+    u8 state = fieldState();
+    if (room == 1)
+        for (i=0; i<4; i++)
+            part(312+i*4,344+i*16,192,192+((tick & 6)));
+    if (room == 7 || room == 10)
+        for (i=0; i<(room == 7 ? 2 : 6); i++)
+        {
+            if (!state)
+                oamSetVisible(312+i*4, OBJ_HIDE);
+            else if (room == 7)
+                part(312+i*4,336+i*16,176,state == 1 ? 224 : 200+(tick & 2));
+            else
+                part(312+i*4,352,96+i*16,state == 1 ? 206 : 204);
+        }
     if (hatches)
     {
         hatch(84, 144, leadTick);
@@ -648,7 +694,9 @@ static void drawRoom(void)
         target = 0;
         if (playing)
         {
-            if (room == CONDUCTOR)
+            if ((room == 7 && !lane) || (room == 10 && lane))
+                target = 144;
+            else if (room == CONDUCTOR)
                 target = 128;
             else if (room == 9)
                 target = lane ? 256 : 184;
@@ -686,7 +734,7 @@ static void drawRoom(void)
     {
         for (i = 0; i < deckWidth; i += 16)
         {
-            part(60 + i / 4, deck + i, deckY / SUBPIXELS + 16, 8);
+            part(60 + i / 4, deck + i, deckY / SUBPIXELS + 16, room == 5 ? 226 : 8);
             if (tracks == 2 && !deckOn)
                 oamSetVisible(72+i/4, OBJ_HIDE);
             else if (tracks == 2)
@@ -768,7 +816,17 @@ static void advanceMachines(void)
         if (second)
             pressVoice(otherTick, 6);
     }
-    if (tracks)
+    oldDeckY = deckY;
+    if (room == 5)
+    {
+        s16 nextY = FLOOR_Y - travel(tick)*4;
+        if (support == RIDING)
+            y += nextY - deckY;
+        deckY = nextY;
+        if (tick == BEAT || tick == 4*BEAT)
+            spcEffect(tick == BEAT ? 6 : 3, 7, 0xb8);
+    }
+    else if (tracks)
     {
         deck = pitLeft + 8 + travel(tick);
         deckVoice(tick, 3, 5);
@@ -783,6 +841,13 @@ static void advanceMachines(void)
         if (support == FAR_RIDE)
             x += farDeck - previousFar;
     }
+    if (room == 1 && x >= 330 && x <= 408 && (tick == 0 || tick == BEAT || tick == 2*BEAT ||
+        tick == 3*BEAT || tick == 4*BEAT || tick == 5*BEAT))
+        spcEffect(5, 1, 0x78);
+    if (sub == 13 && fieldState() == 1)
+        spcEffect(room == 7 ? 6 : 8, 8, 0xb8);
+    if (sub == 3 && fieldState() == 2)
+        spcEffect(room == 7 ? 5 : 8, 6, 0x88);
     soundtrack();
     if (puzzle)
         return;
@@ -842,6 +907,8 @@ static u8 solidFloor(void)
 static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
 {
     s16 previousY = y;
+    if (room == 1 && support == GROUND && x+8 >= 344 && x+8 < 408)
+        x++;
     walking = (held & (KEY_LEFT | KEY_RIGHT)) != 0;
     if ((held & (KEY_LEFT | KEY_RIGHT)) == KEY_LEFT)
     {
@@ -879,7 +946,7 @@ static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
     speed += 3;
     support = AIR;
     // Land only on a downward crossing, including the stationary case.
-    if (tracks && previousY <= deckY && y >= deckY)
+    if (tracks && (previousY <= oldDeckY || previousY == deckY) && y >= deckY)
     {
         if (x + 13 > deck && x + 3 < deck + deckWidth)
             support = RIDING;
@@ -899,7 +966,7 @@ static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
     }
     if (!hatches && y > FLOOR_Y && (x + 3 < pitLeft || x + 13 > pitRight))
         x = x < (pitLeft + pitRight) / 2 ? pitLeft - 3 : pitRight - 13;
-    if (y >= 214 * SUBPIXELS || pressContact(first, leadTick, oldX, topA) ||
+    if (y >= 214 * SUBPIXELS || fieldContact() || pressContact(first, leadTick, oldX, topA) ||
         pressContact(second, otherTick, oldX, topB) ||
         (volley && hitBolt() && y > 165 * SUBPIXELS))
     {
@@ -1006,7 +1073,7 @@ int main(void)
         else if (puzzle && ((configured && (pressed & KEY_SELECT)) || ((pressed & KEY_Y) && x <= 56 && support == GROUND && !recovery)))
         {
             u16 id;
-            for (id = 4; id <= 308; id += 4)
+            for (id = 4; id <= 340; id += 4)
                 oamSetVisible(id, OBJ_HIDE);
             if (pressed & KEY_SELECT)
             {

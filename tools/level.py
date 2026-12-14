@@ -22,7 +22,7 @@ ROOMS = [
     Room("TRANSFER", left=96, right=416, width=32, tracks=2),
     Room("COUNTER", 176, 256, phase=78),
     Room("CONDUCTOR", left=96, right=416, width=32, tracks=2),
-    Room("PRESSURE", 0, 392, 184, 352, 24, 48, 1, 104),
+    Room("LIFT", 0, 392, 184, 352, 0, 64, 1, 104),
     Room("CODA", 0, 400, 80, 400, 16, 32, 2, 26),
     Room("UNISON", 184, 248, phase=78),
     Room("HATCHES", phase=26),
@@ -140,6 +140,21 @@ def layout(room, number):
             if col % 5 == 0:
                 for y in range(16, 26):
                     cells[y][col] = 97
+    if number == 1:
+        write(cells, 42, 16, 'BELT >', 1)
+    if number == 5:
+        write(cells, 14, 11, 'LIFT', 1)
+        for y in range(8,28):
+            for col in (30,35):
+                cells[y][col] = art(['01233210','01233210','01244210','01233210']*2)
+    if number == 7:
+        write(cells, 38, 13, 'P1  B JUMP', 1)
+        cells[24][42:44] = [4,4]
+        cells[23][41] = cells[23][44] = 10
+    if number == 10:
+        write(cells, 39, 10, 'P2 LASER', 1)
+        for col in (44,45):
+            cells[12][col] = cells[24][col] = 94
     if number == 2:
         write(cells, 3, 8, 'SWAP ON THE CHIME', 1)
     if number == 3:
@@ -191,7 +206,7 @@ def screen(end):
         write(cells, 10, 15, '1  2  3  4')
 
     if not end:
-        write(cells, 10, 11, 'PULSE V1-6-1', 1)
+        write(cells, 10, 11, 'PULSE  V1-7', 1)
     return cells
 
 
@@ -266,9 +281,12 @@ def editor(i, hint=0):
         for k in range(4):
             label(cells,5+3*k,9,str(k+1))
     else:
-        label(cells,2,8,'ЗАПОЛНИ СТРОКИ')
+        if i not in (7,10):
+            label(cells,2,8,'ЗАПОЛНИ СТРОКИ')
         for r,(name,_) in enumerate(LANES[i]):
             label(cells,2,10+2*r,{'PRESS A':'П1','PRESS B':'П2','FLOOR A':'Л1','FLOOR B':'Л2','SHOT':'СТ','DOOR OPEN':'ДВ'}[name])
+    if i in (7,10):
+        label(cells,2,8,'П1 + РАЗРЯД' if i==7 else 'П2 + ЛАЗЕР')
     for y,key1,act1,key2,act2 in [(bottom-3,'B','УДАР' if i==1 else 'ШАГ','X','СЛУШАТЬ'),(bottom-1,'Y','ГОТОВО','A','ВЫЙТИ')]:
         label(cells,2,y,key1,'c' if key1=='Y' else 'a')
         label(cells,3,y,act1,'c' if key1=='Y' else '6')
