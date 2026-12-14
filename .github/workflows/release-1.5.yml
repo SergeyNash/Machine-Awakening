@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 1.5
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.5.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '5f4f27c96c7426ba59e7bf8e94ba5dd169f4621d' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v1.5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 5f4f27c96c7426ba59e7bf8e94ba5dd169f4621d
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v1.5.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "d3b2e87d6a4bbbb1c66ae4b17472bc1d38efa4225190ba6e95d3501c859b7fe7  $rom" | sha256sum --check
+          audio=machine-awakening-v1.5.mp3
+          gh api "repos/$GH_REPO/contents/audio/$audio?ref=$SOURCE" --jq '.content' | base64 --decode > "$audio"
+          echo "1a2288897fd85652c40af31dceef07693d835b5e31d3100528750189bbf02f42  $audio" | sha256sum --check
+          gh release create v1.5 "$rom" "$audio" --target "$SOURCE" --title "Machine Awakening 1.5" --notes "SNES · Четыре микса · L и R на финальном экране · MP3 из Snes9x. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
