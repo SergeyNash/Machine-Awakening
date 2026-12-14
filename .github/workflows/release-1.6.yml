@@ -1,0 +1,23 @@
+name: Publish Machine Awakening Beat Lab 1.6
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.6.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'ee7bd53c260c29b514ddada0ee0a9817e392308f' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v1.6
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: ee7bd53c260c29b514ddada0ee0a9817e392308f
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v1.6.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "a6de7e739a537ccf7ac767b553cc2875ebfe69d1f2588b1a6a9405654b75d9f3  $rom" | sha256sum --check
+          gh release create v1.6 "$rom" --target "$SOURCE" --title "Machine Awakening 1.6" --notes "SNES · Безопасное касание пресса сбоку · Параллакс и анимация. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
