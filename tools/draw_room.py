@@ -8,7 +8,7 @@ from pathlib import Path
 ROOM_PALETTE = [
     (1, 2, 4), (3, 5, 8), (4, 7, 11), (6, 9, 13), (8, 12, 16),
     (11, 16, 20), (17, 22, 24), (3, 4, 6), (29, 13, 3), (10, 4, 2),
-    (24, 17, 5), (18, 8, 2), (3, 14, 14), (7, 28, 17),
+    (24, 17, 5), (18, 8, 2), (3, 14, 14), (7, 28, 17), (10, 15, 19), (1, 2, 4),
 ]
 ROBOT_PALETTE = [
     (0, 0, 0), (3, 5, 8), (6, 12, 16), (11, 20, 23), (20, 27, 28),
@@ -54,7 +54,7 @@ def background_tiles():
         ["14554471", "14554471", "14554471", "14554471"] * 2,
         ["77777777", "79444497", "79888897", "79888897",
          "79888897", "79888897", "79333397", "77777777"],
-        ["34334343", "34334343", "34334343", "34334343"] * 2,
+        ["eeeeeeee"] * 8,
         ["55555555", "44444444", "33333333", "33333333",
          "33333333", "33333333", "33333333", "77777777"],
         ["77777777", "7dddddd7", "7dddddd7", "7dddddd7",
@@ -63,6 +63,17 @@ def background_tiles():
          "111dd111", "11dd1111", "1dd11111", "11111111"],
         ["11234432"] * 8,
         ["23443211"] * 8,
+        ["71111117", "78811887", "71888817", "71188117",
+         "71188117", "71188117", "71111117", "77777777"],
+        ["11111111", "16611111", "11661111", "11166111",
+         "11166111", "11661111", "16611111", "11111111"],
+    ]) + b"".join(tile(["00000000"] + ["0" + row.replace("#", "f") + "00"
+                   for row in glyph] + ["00000000", "00000000"]) for glyph in [
+        ["0####", "#0000", "#0000", "#0000", "0####"],
+        ["#0000", "#0000", "#0000", "#0000", "#####"],
+        ["#####", "#0000", "####0", "#0000", "#####"],
+        ["0###0", "#000#", "#####", "#000#", "#000#"],
+        ["####0", "#000#", "####0", "#00#0", "#000#"],
     ])
 
 
@@ -86,17 +97,34 @@ def room_map():
     for y in (14, 15, 22):
         for x in (11, 12, 19, 20):
             cells[y][x] = 10
-    for y in range(9, 24):
-        cells[y][25:31] = [COLUMN, *([DOOR] * 4), COLUMN]
-    cells[8][25:31] = [RIM] * 6
-    cells[10][27:29] = [LIGHT, LIGHT]
-    cells[21][5:11] = [GRATE] * 6
-    cells[21][22:25] = [11] * 3
+    cells[21][5:10] = [GRATE] * 5
+    cells[21][25:28] = [15] * 3
     cells[24] = [FLOOR] * 32
     cells[25] = [RIM] * 32
     cells[25][13:19] = [STRIPES] * 6
     cells[26] = cells[27] = [GRATE] * 32
-    return struct.pack("<1024H", *(index for row in cells for index in row))
+    # The second 32-column page starts at world x=256.
+    bay = [[WALL] * 32 for _ in range(32)]
+    for y in range(1, 24):
+        bay[y] = [PANEL] * 32
+        for x in (0, 6, 14, 20, 31):
+            bay[y][x] = COLUMN
+        if y in (4, 5, 12):
+            bay[y] = [PIPE] * 32
+    for y in range(16, 28):
+        bay[y][1:20] = [WALL] * 19
+    for y in range(24, 28):
+        bay[y][0] = bay[y][20] = STRIPES
+        bay[y][21:] = [FLOOR if y == 24 else GRATE] * 11
+    for y in range(15, 24):
+        bay[y][25:31] = [COLUMN] + [DOOR] * 4 + [COLUMN]
+    bay[14][25:31] = [RIM] * 6
+    bay[13][27:29] = [LIGHT, LIGHT]
+    bay[18][22] = 14
+    bay[21][22] = LIGHT
+    bay[22][22] = bay[23][22] = COLUMN
+    bay[9][25:30] = range(16, 21)
+    return struct.pack("<2048H", *(index for row in cells + bay for index in row))
 
 
 def robot_tiles():
@@ -111,8 +139,11 @@ def robot_tiles():
     shaft = ["1123443223443211"] * 14 + ["1222222222222221", "1333333333333331"]
     sparks = ["".join("8" if abs(x - 8) == abs(y - 8) else "0"
                       for x in range(16)) for y in range(16)]
+    platform = ["7777777777777777", "5555555555555555", "3333333333333333",
+                "1221221221221221", "1111111111111111", "2222222222222222",
+                "1777111111117771", "1111111111111111"] + ["0" * 16] * 8
     graphics = bytearray(32 * 32)
-    for slot, sprite in enumerate((pixels, head, shaft, sparks)):
+    for slot, sprite in enumerate((pixels, head, shaft, sparks, platform)):
         for y in (0, 8):
             for x in (0, 8):
                 index = slot * 2 + (y // 8) * 16 + (x // 8)
