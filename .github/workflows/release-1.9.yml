@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 1.9
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.9.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '356972e4b21c3894616a53b0e4ecdeb242335e06' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v1.9
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 356972e4b21c3894616a53b0e4ecdeb242335e06
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v1.9.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "aa3c13f741fc7f01b26e7366a8ac5988e7a3bda83bd3465f20f3b150518bf354  $rom" | sha256sum --check
+          clip=walk-v1.9.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "4b4bc3048d68799f46b826064ee779391a0b0fed7cbb4eebeac467168ab5af19  $clip" | sha256sum --check
+          gh release create v1.9 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 1.9" --notes "SNES · Четыре удара · Пять сюжетных сцен на русском · Start пропускает текущую сцену. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
