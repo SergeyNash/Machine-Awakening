@@ -29,7 +29,14 @@ ROOMS = [
     Room("VOLLEY"),
     Room("OFFSET", 176, 272, phase=0),
     Room("CROSSING", phase=78),
-    Room("FINALE", 176, 248, phase=52),
+    Room("RELAY", 176, 248, phase=52),
+    Room("EBB"), Room("COUNTERFLOW", 168, 320),
+    Room("HOIST", 0, 392, 184, 352, 0, 64, 1, 52),
+    Room("TWIN BEAMS"), Room("SPLIT", 160, 400, 264, 320, phase=52),
+    Room("RAIN"), Room("CIRCUIT", 168, 264),
+    Room("EXPRESS", 0, 376, 184, 352, 0, 64, 1, 0),
+    Room("DISCHARGE"), Room("SPECTRUM"), Room("FUSE"),
+    Room("AWAKENING", 176, 248),
 ]
 FONT = {
     'A':'0e11111f1111','B':'1e111e11111e','C':'0f101010100f','D':'1e111111111e',
@@ -132,7 +139,7 @@ def layout(room, number):
     else:
         cells[20][54:57] = [15]*3
         cells[24][59:61] = [9, 9]
-    write(cells, 1, 2, f'L{zone+1} {("SERVICE","REACTOR","FOUNDRY","OVERDRIVE")[zone]}', 1)
+    write(cells, 1, 2, f'L{zone+1} {("SERVICE","REACTOR","FOUNDRY","OVERDRIVE","TIDES","PRISM","SURGE","CORE")[zone]}', 1)
     write(cells, 15, 2, f'{(number-1)%3+1}/3 {room.name}')
     if room.right - room.left > 64:
         for col in range(room.left//8, room.right//8):
@@ -142,7 +149,7 @@ def layout(room, number):
                     cells[y][col] = 97
     if number == 1:
         write(cells, 42, 16, 'BELT >', 1)
-    if number == 5:
+    if number in (5,15,20):
         write(cells, 14, 11, 'LIFT', 1)
         for y in range(8,28):
             for col in (30,35):
@@ -151,10 +158,24 @@ def layout(room, number):
         write(cells, 38, 13, 'P1  B JUMP', 1)
         cells[24][42:44] = [4,4]
         cells[23][41] = cells[23][44] = 10
-    if number == 10:
+    if number in (10,24):
         write(cells, 39, 10, 'P2 LASER', 1)
         for col in (44,45):
             cells[12][col] = cells[24][col] = 94
+    if number in (14,15):
+        write(cells, 25 if number==14 else 9, 15, 'BACK' if number==14 else 'BOOST', 1)
+    if number in (16,22):
+        for mid in (23,39):
+            for col in (mid-1,mid):
+                cells[12][col] = cells[24][col] = 94 if mid==39 else 10
+        write(cells,22,10,'A',1)
+        write(cells,38,10,'B',1)
+    if number in (19,21,23):
+        mid = {19:27,21:29,23:33}[number]
+        cells[24][mid-2:mid+2] = [4]*4
+        write(cells,mid-2,16,'JUMP',1)
+    if number == 20:
+        write(cells,23,10,'FAST LIFT',1)
     if number == 2:
         write(cells, 3, 8, 'SWAP ON THE CHIME', 1)
     if number == 3:
@@ -169,16 +190,16 @@ def layout(room, number):
             cells[23][col] = 96
     if number in LANES:
         terminal(cells)
-    if number in (8, 11):
+    if number in (8,11,13,18,23):
         for start in (18, 36):
             for y in range(24, 28):
                 cells[y][start:start+12] = [0]*12
             cells[25][start-1] = cells[25][start+12] = 4
         if number == 11:
             write(cells, 3, 10, 'WATCH THE FLASH', 1)
-    if number in (9, 11, 12):
+    if number in (9,11,12,18,21,22,24):
         write(cells, 39, 12, 'B JUMP', 1)
-        if number == 9:
+        if number in (9,21):
             write(cells, 3, 9, 'JUMP THE DARTS', 1)
         cells[21][50] = 100 | (7<<10)
         cells[22][50] = 100 | (7<<10)
@@ -197,16 +218,16 @@ def screen(end):
     for x in (7, 23):
         for y in range(12, 17):
             cells[y][x] = 97
-    lines = (['SYSTEM ONLINE', 'NODES 4/4', 'START TO REPLAY'] if end
+    lines = (['SYSTEM ONLINE', 'NODES 8/8', 'START TO REPLAY'] if end
              else ['MACHINE AWAKENING', 'B JUMP  Y LINK', 'PRESS START'])
     for y, line in zip((7, 9, 20) if end else (9, 14, 19), lines):
         write(cells, (32-len(line))//2, y, line, int(y != 14))
     if end:
         write(cells, 9, 11, 'L  YOUR MIX  R', 1)
-        write(cells, 10, 15, '1  2  3  4')
+        write(cells, 8, 15, '1 2 3 4 5 6 7 8')
 
     if not end:
-        write(cells, 10, 11, 'PULSE  V1-7', 1)
+        write(cells, 10, 11, 'PULSE  V1-8', 1)
     return cells
 
 
@@ -220,6 +241,18 @@ LANES = {
     12: [('PRESS A', 4), ('PRESS B', 4), ('SHOT', 2)],
 }
 
+
+LANES.update({
+    13: [('FLOOR A',3),('FLOOR B',3)],
+    14: [('PRESS A',4),('PRESS B',3)],
+    16: [('LASER A',4),('LASER B',4)],
+    18: [('FLOOR A',3),('FLOOR B',3),('SHOT',3)],
+    19: [('PRESS A',4),('PRESS B',4)],
+    21: [('SHOT',3),('DOOR OPEN',2)],
+    22: [('LASER A',4),('LASER B',4),('SHOT',2)],
+    23: [('FLOOR A',3),('FLOOR B',3)],
+    24: [('PRESS A',4),('PRESS B',4),('SHOT',3)],
+})
 
 # The window uses opaque Mode 1 tiles on BG2. Tile 95 stays transparent.
 GLYPHS = dict(FONT)
@@ -274,6 +307,9 @@ def editor(i, hint=0):
                 x==1 and u==0 or x==18 and u==7) else '1' for u in range(8)) for v in range(8)])
     title = {1:'ПРЕСС 01',4:'ПЛАТФОРМА',7:'ДВА ПРЕССА',8:'ДВА ЛЮКА',
              9:'СТРЕЛЫ И ДВЕРЬ',10:'ДВА ПРЕССА',11:'ЛЮКИ И СТРЕЛЫ',12:'ПРЕССЫ И СТРЕЛЫ'}
+    title.update({13:'ОТЛИВ',14:'ДВА ПРЕССА',16:'ДВА ЛАЗЕРА',18:'ЛЮКИ И СТРЕЛЫ',
+                  19:'ЦЕПЬ',21:'РАЗРЯД И ДВЕРЬ',22:'ЛАЗЕРЫ И СТРЕЛЫ',
+                  23:'ЛЮКИ И РАЗРЯД',24:'ПРОБУЖДЕНИЕ'})
     label(cells,2,6,title[i],'a')
     if n==1:
         prompts = ('ВЫБЕРИ 2 УДАРА','ДОБАВЬ 1 УДАР','НАЖМИ Y ДЛЯ ИГРЫ')
@@ -282,9 +318,11 @@ def editor(i, hint=0):
             label(cells,5+3*k,9,str(k+1))
     else:
         if i not in (7,10):
-            label(cells,2,8,'ЗАПОЛНИ СТРОКИ')
+            cue = {14:'ЛЕНТА НАЗАД',16:'A И B ВКЛ',19:'П1 + РАЗРЯД',21:'СТ + РАЗРЯД',
+                   22:'A И B ВКЛ',23:'Л1 + РАЗРЯД',24:'П2 + ЛАЗЕР'}
+            label(cells,2,8,cue.get(i,'ЗАПОЛНИ СТРОКИ'))
         for r,(name,_) in enumerate(LANES[i]):
-            label(cells,2,10+2*r,{'PRESS A':'П1','PRESS B':'П2','FLOOR A':'Л1','FLOOR B':'Л2','SHOT':'СТ','DOOR OPEN':'ДВ'}[name])
+            label(cells,2,10+2*r,{'PRESS A':'П1','PRESS B':'П2','FLOOR A':'Л1','FLOOR B':'Л2','SHOT':'СТ','DOOR OPEN':'ДВ','LASER A':'A','LASER B':'B'}[name])
     if i in (7,10):
         label(cells,2,8,'П1 + РАЗРЯД' if i==7 else 'П2 + ЛАЗЕР')
     for y,key1,act1,key2,act2 in [(bottom-3,'B','УДАР' if i==1 else 'ШАГ','X','СЛУШАТЬ'),(bottom-1,'Y','ГОТОВО','A','ВЫЙТИ')]:
@@ -327,7 +365,7 @@ def generate():
             header.append(f"extern u8 edit{i};")
         header.append(f"extern u8 map{i}, hud{i};")
     header += ['static void loadMap(u16 room)', '{', '    switch (room)', '    {']
-    for i in [0, 1, 4, 7, 10, len(maps)-1]:
+    for i in [0, *range(1,len(maps)-1,3), len(maps)-1]:
         header.append(f"    case {i}:")
         count = 1 if i in (0, len(maps)-1) else 3
         if i == 1:

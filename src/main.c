@@ -12,7 +12,7 @@ extern u8 robot_tiles, robot_tiles_end, robot_palette;
 
 #define SPAWN_X 24
 #define CONDUCTOR 4
-#define COMPLETE 13
+#define COMPLETE 25
 #define BEAT 26
 #define CYCLE (6 * BEAT)
 #define IMPACT (3 * BEAT)
@@ -108,23 +108,31 @@ static u16 spriteSlot(u16 slot)
 
 // Each level owns eight instrument lanes. A four-step loop is repeated
 // twice in its byte. Only Y writes the player's draft into the mix.
-static u8 mix[32], bank, pulse, frameInBeat, layers, finished;
+static u8 mix[64], bank, pulse, frameInBeat, layers, finished;
 static u8 programmed;
 static s16 oldDeckY;
 static u8 voice[8] = {0, 5, 10, 11, 12, 9, 2, 1};
 static u8 pan[8] = {8, 5, 9, 11, 6, 9, 8, 10};
 static u8 riff[16] = {4,4,6,4, 4,8,6,4, 3,3,6,3, 4,6,3,6};
 // 4 corresponds to the sample root. Zero is a rest.
-static u8 theme[64] = {
+static u8 theme[128] = {
     4,0,6,0, 8,6,0,4, 3,0,6,0, 8,0,6,3,
     0,8,4,6, 0,4,3,0, 0,6,3,4, 0,3,6,0,
     8,6,4,0, 0,3,4,0, 6,4,3,0, 0,6,8,0,
-    4,6,8,6, 4,3,6,0, 3,4,6,8, 6,4,3,0
+    4,6,8,6, 4,3,6,0, 3,4,6,8, 6,4,3,0,
+    3,0,4,0, 6,4,3,0, 4,0,6,0, 8,6,4,0,
+    8,0,4,6, 8,0,4,3, 6,0,3,4, 6,0,8,4,
+    3,3,0,6, 4,4,0,8, 6,3,0,6, 4,8,6,0,
+    4,8,6,3, 6,4,8,0, 3,6,4,8, 6,3,4,0
 };
-static u8 route[39] = {
+static u8 route[75] = {
     0,0,0, 0,0,0, 0,0,0, 0,0,0,
     6,0,0, 0,0,0, 0,0,0, 0,1,0,
-    2,3,0, 4,5,0, 0,1,0, 2,3,4, 6,7,5
+    2,3,0, 4,5,0, 0,1,0, 2,3,4, 6,7,5,
+    2,3,0, 0,1,0, 0,0,0,
+    6,7,0, 0,0,0, 2,3,4,
+    0,1,0, 0,0,0, 4,5,0,
+    0,1,4, 2,3,0, 6,7,5
 };
 
 static void downbeat(void)
@@ -158,7 +166,7 @@ static void instrument(u8 id, u8 volume)
         pitch = 6;
     else if (id == 4)
         pitch = (pulse & 1) ? 5 : 4;
-    if (bank == 24 && id == 5)
+    if ((bank == 24 || bank == 56) && id == 5)
         spcEffect(5, 12, volume + pan[id]);
     else
         spcEffect(pitch, voice[id], volume + pan[id]);
@@ -212,12 +220,12 @@ static void soundtrack(void)
         spcEffect(pulse < 8 ? 4 : 3, 9, 0x58);
 }
 
-// Four selectors and eight columns of the recorded score on SYSTEM ONLINE.
+// Eight selectors and eight columns of the recorded score on SYSTEM ONLINE.
 static void listen(void)
 {
     u8 i, j, mask;
-    for (i = 0; i < 4; i++)
-        part(160+4*i, 80+24*i, 100, i*8 == bank ? 46 : 40);
+    for (i = 0; i < 8; i++)
+        part(128+4*i, 64+16*i, 100, i*8 == bank ? 46 : 40);
     for (i = 0; i < 8; i++)
     {
         mask = 0;
@@ -347,6 +355,10 @@ static u16 stroke(u8 r, u8 now, u8 next, u8 prev)
     return (notes[r] & next) ? WARNING : 0;
 }
 
+static u8 shotDoor(void) { return room == 9 || room == 21; }
+static u8 liftRoom(void) { return room == 5 || room == 15 || room == 20; }
+static u8 twin(void) { return room == 16 || room == 22; }
+
 static void sequence(void)
 {
     u8 i, now, next, prev, shotRow;
@@ -363,7 +375,7 @@ static void sequence(void)
         // Until powered, the actual mechanisms stop the player.
         leadTick = otherTick = IMPACT + 12;
         deckOn = 0;
-        doorOpen = room != 9;
+        doorOpen = !shotDoor();
         return;
     }
     if (first)
@@ -379,11 +391,11 @@ static void sequence(void)
     }
     if (room == CONDUCTOR)
         deckOn = (notes[0] & now) != 0;
-    if (room == 9)
+    if (shotDoor())
         doorOpen = (notes[1] & now) != 0;
     if (volley)
     {
-        shotRow = room == 9 ? 0 : 2;
+        shotRow = shotDoor() ? 0 : 2;
         for (i = 0; i < 3; i++)
             if (bolts[i] > -160)
             {
@@ -418,19 +430,30 @@ static void spawn(s16 start)
 }
 
 static s16 travel(u16 time);
+static s16 liftHeight(void)
+{
+    u16 t = tick;
+    if (room == 20)
+        t = wrapBeat(tick*2);
+    return FLOOR_Y - travel(t)*(room == 15 ? 5 : 4);
+}
 
 static void section(u16 next, u16 index)
 {
     u16 id;
     u8 j, instrumentId;
-    for (id = 4; id <= 340; id += 4)
+    for (id = 4; id <= 360; id += 4)
         oamSetVisible(id, OBJ_HIDE);
     room = next;
     partIndex = index;
     layers = 0;
+    if (room == 15) mix[bank+6] = 0x93;
+    if (room == 17) mix[bank] = 0x45;
+    if (room == 20) mix[bank+2] = 0x92;
     if (room == 2) mix[bank+6] = 0x55;
     if (room == 3) mix[bank+2] = 0x44;
     if (room == 5) mix[bank] = 0x49;
+    if (room == 15) mix[bank+4] = 0x49;
     if (room == 6) mix[bank+4] = 0xb6;
     geometry(room);
     delay = lead = 0;
@@ -442,8 +465,8 @@ static void section(u16 next, u16 index)
     col = lane = playing = 0;
     deckOn = doorOpen = 1;
     rewindScore();
-    hatches = room == 8 || room == 11;
-    volley = room == 9 || room == 11 || room == 12;
+    hatches = room == 8 || room == 11 || room == 13 || room == 18 || room == 23;
+    volley = shotDoor() || room == 11 || room == 12 || room == 18 || room == 22 || room == 24;
     powered = index != 2 || finished;
     // The mix already contains every accepted pattern. Rehydrate the
     // local editor on re-entry without restarting the musical clock.
@@ -468,12 +491,12 @@ static void section(u16 next, u16 index)
     {
         leadTick = otherTick = IMPACT + 12;
         deckOn = 0;
-        doorOpen = room != 9;
+        doorOpen = !shotDoor();
     }
-    if (room == 5)
+    if (liftRoom())
     {
         deck = 232;
-        deckY = FLOOR_Y - travel(tick)*4;
+        deckY = liftHeight();
     }
     else if (tracks)
         deck += travel(tick);
@@ -494,10 +517,12 @@ static void enterRoom(u16 next)
     {
         u16 j;
         nodes = 0;
-        for (j = 0; j < 32; j++)
+        for (j = 0; j < 64; j++)
             mix[j] = 0;
     }
-    bank = next == 4 ? 8 : (next == 7 ? 16 : (next >= 10 ? 24 : 0));
+    bank = next == COMPLETE ? 56 : 0;
+    while (next > 3 && next < COMPLETE && bank < 56 && next > 3 + (bank >> 3)*3)
+        bank += 8;
     finished = programmed = 0;
     downbeat();
     if (next && next < COMPLETE)
@@ -513,18 +538,18 @@ static void enterRoom(u16 next)
     else
     {
         u16 id;
-        for (id = 0; id <= 340; id += 4)
+        for (id = 0; id <= 360; id += 4)
             oamSetVisible(id, OBJ_HIDE);
         bgSetDisable(2);
         room = next;
         tracks = puzzle = volley = 0;
     }
-    if (room <= 3)
+    if (room <= 3 || room == 13)
     {
         setPaletteColor(2, RGB5(4, 7, 11));
         setPaletteColor(4, RGB5(8, 12, 16));
     }
-    else if (room <= 6)
+    else if (room <= 6 || room == 19)
     {
         setPaletteColor(2, RGB5(2, 8, 9));
         setPaletteColor(4, RGB5(5, 15, 14));
@@ -620,16 +645,26 @@ static void hatch(u16 base, s16 left, u16 time)
     }
 }
 
-// Conductive floor follows press A, light curtain follows press B.
-// The same masks drive the warning, sound, rendering and collision.
-static u8 fieldState(void)
+// Each field follows its own sequencer row. Yellow precedes contact.
+static u8 plate(void)
+{
+    return room == 7 || room == 19 || room == 21 || room == 23;
+}
+
+static s16 fieldX(void)
+{
+    if (room == 19) return 200;
+    if (room == 21) return 216;
+    if (room == 23) return 248;
+    return 336;
+}
+
+static u8 fieldState(u8 row)
 {
     u8 mask;
-    if (room != 7 && room != 10)
-        return 0;
     if (locked ? !playing : !configured)
-        return 0;
-    mask = notes[room == 7 ? 0 : 1];
+        return twin() && !locked ? 2 : 0;
+    mask = notes[row];
     if (mask & bit[beat])
         return 2;
     if (sub >= 13 && (mask & bit[(beat+1)&(steps-1)]))
@@ -637,32 +672,53 @@ static u8 fieldState(void)
     return 0;
 }
 
+static u8 beamHit(s16 mid, u8 row)
+{
+    return x+13 > mid-2 && x+3 < mid+2 && fieldState(row) == 2;
+}
+
 static u8 fieldContact(void)
 {
-    if (fieldState() != 2)
-        return 0;
-    if (room == 7)
-        return x+13 > 336 && x+3 < 368 && y > 168*SUBPIXELS;
-    return x+13 > 358 && x+3 < 362;
+    if (twin())
+        return beamHit(184,0) || beamHit(312,1);
+    if (room == 10 || room == 24)
+        return beamHit(360,1);
+    if (plate() && fieldState(0)==2)
+        return x+13 > fieldX() && x+3 < fieldX()+32 && y > 168*SUBPIXELS;
+    return 0;
+}
+
+static void field(u16 base, s16 left, u8 row, u8 floorArc)
+{
+    u8 i, state = fieldState(row);
+    for (i=0; i<(floorArc ? 2 : 6); i++)
+    {
+        if (!state)
+            oamSetVisible(base+i*4, OBJ_HIDE);
+        else if (floorArc)
+            part(base+i*4,left+i*16,176,state == 1 ? 224 : 200+(tick & 2));
+        else
+            part(base+i*4,left,96+i*16,state == 1 ? 206 : 204);
+    }
 }
 
 static void drawTraps(void)
 {
     u16 i;
-    u8 state = fieldState();
-    if (room == 1)
+
+    if (room == 1 || room == 14 || room == 15)
         for (i=0; i<4; i++)
-            part(312+i*4,344+i*16,192,192+((tick & 6)));
-    if (room == 7 || room == 10)
-        for (i=0; i<(room == 7 ? 2 : 6); i++)
-        {
-            if (!state)
-                oamSetVisible(312+i*4, OBJ_HIDE);
-            else if (room == 7)
-                part(312+i*4,336+i*16,176,state == 1 ? 224 : 200+(tick & 2));
-            else
-                part(312+i*4,352,96+i*16,state == 1 ? 206 : 204);
-        }
+            part(312+i*4,(room == 1 ? 344 : (room == 14 ? 216 : 80))+i*16,
+                 192, (room == 14 ? 232 : 192) + (tick & 6));
+    if (twin())
+    {
+        field(312,176,0,0);
+        field(340,304,1,0);
+    }
+    else if (plate())
+        field(312,fieldX(),0,1);
+    else if (room == 10 || room == 24)
+        field(312,352,1,0);
     if (hatches)
     {
         hatch(84, 144, leadTick);
@@ -671,7 +727,7 @@ static void drawTraps(void)
     if (volley)
         for (i = 0; i < 3; i++)
             part(132+i*4, bolts[i], 176, 32);
-    if (room == 9)
+    if (shotDoor())
         for (i = 0; i < 3; i++)
             if (!doorOpen)
                 part(144+i*4, 464, 176-i*16, 38);
@@ -694,11 +750,13 @@ static void drawRoom(void)
         target = 0;
         if (playing)
         {
-            if ((room == 7 && !lane) || (room == 10 && lane))
+            if ((room == 7 && !lane) || ((room == 10 || room == 24) && lane))
                 target = 144;
+            else if (twin() && lane == 1)
+                target = 112;
             else if (room == CONDUCTOR)
                 target = 128;
-            else if (room == 9)
+            else if (shotDoor())
                 target = lane ? 256 : 184;
             else if (lane == 2)
                 target = 184;
@@ -734,7 +792,7 @@ static void drawRoom(void)
     {
         for (i = 0; i < deckWidth; i += 16)
         {
-            part(60 + i / 4, deck + i, deckY / SUBPIXELS + 16, room == 5 ? 226 : 8);
+            part(60 + i / 4, deck + i, deckY / SUBPIXELS + 16, liftRoom() ? 226 : 8);
             if (tracks == 2 && !deckOn)
                 oamSetVisible(72+i/4, OBJ_HIDE);
             else if (tracks == 2)
@@ -817,9 +875,9 @@ static void advanceMachines(void)
             pressVoice(otherTick, 6);
     }
     oldDeckY = deckY;
-    if (room == 5)
+    if (liftRoom())
     {
-        s16 nextY = FLOOR_Y - travel(tick)*4;
+        s16 nextY = liftHeight();
         if (support == RIDING)
             y += nextY - deckY;
         deckY = nextY;
@@ -844,10 +902,12 @@ static void advanceMachines(void)
     if (room == 1 && x >= 330 && x <= 408 && (tick == 0 || tick == BEAT || tick == 2*BEAT ||
         tick == 3*BEAT || tick == 4*BEAT || tick == 5*BEAT))
         spcEffect(5, 1, 0x78);
-    if (sub == 13 && fieldState() == 1)
-        spcEffect(room == 7 ? 6 : 8, 8, 0xb8);
-    if (sub == 3 && fieldState() == 2)
-        spcEffect(room == 7 ? 5 : 8, 6, 0x88);
+    if ((sub == 13 || sub == 3) && (plate() || twin() || room == 10 || room == 24))
+    {
+        u8 cue = sub == 13 ? 1 : 2;
+        if (fieldState(plate() ? 0 : 1) == cue || (twin() && fieldState(0) == cue))
+            spcEffect(plate() ? 6 : 8, sub == 13 ? 8 : 6, 0x98);
+    }
     soundtrack();
     if (puzzle)
         return;
@@ -907,6 +967,10 @@ static u8 solidFloor(void)
 static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
 {
     s16 previousY = y;
+    if (room == 14 && support == GROUND && x >= 208 && x < 272)
+        x--;
+    if (room == 15 && support == GROUND && x >= 72 && x < 136)
+        x++;
     if (room == 1 && support == GROUND && x+8 >= 344 && x+8 < 408)
         x++;
     walking = (held & (KEY_LEFT | KEY_RIGHT)) != 0;
@@ -922,7 +986,7 @@ static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
     }
     if (!partIndex && x < 0)
         x = 0;
-    if (room == 9 && !doorOpen && x > 448)
+    if (shotDoor() && !doorOpen && x > 448)
         x = 448;
     if (partIndex == 2 && x > 488)
         x = 488;
@@ -1022,7 +1086,7 @@ int main(void)
         scrollLevel();
         if (volley)
         {
-            setPaletteColor(113, (sub >= 13 && (notes[room == 9 ? 0 : 2] & bit[(beat+1)&7])) ? RGB5(31,4,0) : RGB5(24,17,5));
+            setPaletteColor(113, (sub >= 13 && (notes[shotDoor() ? 0 : 2] & bit[(beat+1)&7])) ? RGB5(31,4,0) : RGB5(24,17,5));
         }
         color = lamp(leadTick);
         setPaletteColor(13, color);
@@ -1039,7 +1103,7 @@ int main(void)
             {
                 if (pressed & (KEY_L | KEY_R))
                 {
-                    bank = (bank + ((pressed & KEY_L) ? 24 : 8)) & 31;
+                    bank = (bank + ((pressed & KEY_L) ? 56 : 8)) & 63;
                     downbeat();
                 }
                 soundtrack();
@@ -1073,7 +1137,7 @@ int main(void)
         else if (puzzle && ((configured && (pressed & KEY_SELECT)) || ((pressed & KEY_Y) && x <= 56 && support == GROUND && !recovery)))
         {
             u16 id;
-            for (id = 4; id <= 340; id += 4)
+            for (id = 4; id <= 360; id += 4)
                 oamSetVisible(id, OBJ_HIDE);
             if (pressed & KEY_SELECT)
             {

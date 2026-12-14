@@ -10,6 +10,10 @@ RAMPS = [
     [(1,7,9),(2,13,13),(4,19,17), (1,4,6),(2,10,12),(10,28,21), (2,6,9),(3,13,15),(19,31,17)],
     [(10,4,4),(17,6,3),(24,10,3), (5,3,5),(12,5,4),(31,19,5), (8,4,6),(18,7,3),(31,13,3)],
     [(6,3,12),(12,6,18),(18,9,22), (3,2,8),(8,5,15),(23,11,24), (6,3,11),(14,7,20),(9,23,30)],
+    [(2,5,12),(2,10,16),(4,18,24),(1,4,8),(3,12,19),(9,26,29),(2,6,9),(3,13,15),(19,31,27)],
+    [(6,4,13),(9,9,21),(11,19,30),(3,2,7),(9,5,16),(23,12,31),(6,3,11),(14,7,20),(29,18,30)],
+    [(4,8,4),(9,13,5),(21,19,4),(3,5,2),(7,12,4),(24,30,7),(4,9,7),(10,13,6),(26,26,12)],
+    [(11,3,6),(16,4,8),(24,9,10),(5,2,6),(15,5,10),(31,16,6),(7,4,7),(17,4,12),(31,24,16)],
 ]
 
 
@@ -85,6 +89,39 @@ def scenery(zone):
                 rect(x+j,118,1,54,2,7)
             for _ in range(23):
                 dot(x+rng.randrange(14,60),rng.randrange(126,172),3,7)
+    if zone == 4:
+        for x in range(256):
+            for y in range(102,177,7):
+                dot(x,y+int(3*sin((x+y)/9)),3 if x%19<7 else 1)
+        for x in range(0,256,64):
+            rect(x,80,10,96,0,6)
+            rect(x+2,83,2,80,2,6)
+            rect(x-4,78,18,5,1,6)
+            rect(x+3,74,4,4,3,6)
+    if zone == 5:
+        for x in range(0,256,64):
+            for y in range(62,150):
+                w=24-abs(y-106)//2
+                rect(x+32-w,y,w*2,1,0,6)
+                rect(x+33-w,y,w-1,1,2,6)
+                rect(x+32,y,w-1,1,1,6)
+                dot(x+32,y,3,6)
+                dot(x+32-w,y,3,6)
+    if zone == 6:
+        for x in range(0,256,64):
+            rect(x+28,60,8,101,0,6)
+            for y in range(78,141,10):
+                rect(x+13,y,38,6,1,6)
+                rect(x+14,y+1,36,2,3,6)
+            for y in range(95,124):
+                dot(x+int(5*sin(y)),y,3,7)
+    if zone == 7:
+        for x in range(256):
+            for y in range(52,164):
+                d=int(hypot(x%128-64,y-106))
+                dot(x,y,3 if d<14 or d in (19,34,46) else 2 if d<33 else 1 if d<48 else 0,6)
+        for x in range(0,256,32):
+            rect(x,58,4,100,0,7)
     # Catenaries, lattice gantry, near silhouettes.
     for x in range(256):
         for k in (0,8):
@@ -125,7 +162,7 @@ def generate(asm,header):
             header.append(f'setPaletteColor({21+k+k//3}, RGB5({r},{g},{b}));')
         header.append('break;')
     header.append('} }')
-    header.append('static u16 glow[16] = {')
+    header.append('static u16 glow[32] = {')
     for colors in RAMPS:
         for amp in (16,14,12,10):
             r,g,b = [v*amp//16 for v in colors[5]]
