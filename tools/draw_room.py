@@ -74,6 +74,8 @@ def background_tiles():
     graphics += bytes(32)
     graphics += tile(["22222222", "11111111", "111c1111", "11111111"] * 2)
     graphics += tile(["11123111", "11132111", "11123111", "11132111"] * 2)
+    for color in ("1", "2"):
+        graphics += tile(["00000000"] + ["0"+color*6+"0"]*4 + ["00000000"]*3)
     return graphics
 
 
@@ -97,7 +99,8 @@ def robot_tiles():
     stride = [row.replace(".", "0") for row in stride]
     leap = [row.replace(".", "0") for row in leap]
     graphics = bytearray(32 * 32)
-    for slot, sprite in enumerate((pixels, head, shaft, sparks, platform, stride, leap)):
+    amber = [row.replace("7", "8") for row in platform]
+    for slot, sprite in enumerate((pixels, head, shaft, sparks, platform, stride, leap, amber)):
         for y in (0, 8):
             for x in (0, 8):
                 index = slot * 2 + (y // 8) * 16 + (x // 8)

@@ -12,25 +12,17 @@ class Room(NamedTuple):
     right: int = 0
     height: int = 16
     width: int = 48
-    slow: int = 0
+    tracks: int = 0
     phase: int = 0
 
 
 ROOMS = [
-    Room("WAKE", 128),
-    Room("STEP", 104, 0, 272, 320),
-    Room("ECHO", 120, 336, phase=52),
-    Room("LOCK", 104, 352, 216, 272, phase=103),
-    Room("FERRY", left=200, right=360, slow=1),
-    Room("HOIST", left=136, right=344, height=24),
-    Room("DRIFT", left=184, right=408, width=32, slow=1),
-    Room("RUSH", left=112, right=392, height=8, width=32),
-    Room("NODE A", left=144, right=400, height=24, slow=1),
-    Room("IGNITE", 96, 0, 208, 384),
-    Room("RETURN", 0, 368, 96, 288, 16, 48, 1, 52),
-    Room("FUSION", 96, 384, 160, 320, 8, 32, 0, 103),
-    Room("SURGE", 88, 392, 152, 328, 24, 48, 1, 52),
-    Room("NODE B", 96, 376, 160, 312, 16, 32, 0, 154),
+    Room("SIGNAL", 128, 0, 272, 328),
+    Room("TRANSFER", left=96, right=416, width=32, tracks=2),
+    Room("COUNTER", 176, 256, phase=78),
+    Room("CONDUCTOR", left=96, right=416, width=32, tracks=2),
+    Room("PRESSURE", 0, 392, 184, 352, 24, 48, 1, 104),
+    Room("CODA", 0, 400, 80, 400, 16, 32, 2, 26),
 ]
 FONT = {
     'A':'0e11111f1111','B':'1e111e11111e','C':'0f101010100f','D':'1e111111111e',
@@ -64,7 +56,7 @@ def write(cells, x, y, text, ink=0):
 
 
 def layout(room, number):
-    zone = 1 if number <= 4 else 2 if number <= 9 else 3
+    zone = 1 if number <= 2 else 2 if number <= 4 else 3
     cells = [[0]*64 for _ in range(32)]
     for y in range(5, 24):
         for x in range(64):
@@ -100,17 +92,17 @@ def layout(room, number):
     for y in range(15, 24):
         cells[y][57:63] = [6] + [8]*4 + [6]
     cells[14][57:63] = [9]*6
-    if number in (9, 14):
+    if number in (3, 6):
         cells[13][59:61] = [7, 7]
         cells[18][54] = 14
         cells[21][54] = 7
         cells[22][54] = cells[23][54] = 6
-        write(cells, 53, 11, 'Y  POWER', 1)
+        if number == 3:
+            write(cells, 53, 11, 'Y  POWER', 1)
     else:
         cells[20][54:57] = [15]*3
-    for offset in (0,):
-        write(cells, offset+2, 2, ('SERVICE','MACHINE','REACTOR')[zone-1], 1)
-        write(cells, offset+11, 2, f'{number:02}/14  {room.name}')
+    write(cells, 2, 2, ('SERVICE','MACHINE','REACTOR')[zone-1], 1)
+    write(cells, 11, 2, f'{number:02}/06  {room.name}')
     if room.right - room.left > 64:
         for col in range(room.left//8, room.right//8):
             cells[26][col] = 96
@@ -120,10 +112,31 @@ def layout(room, number):
     if number == 1:
         write(cells, 2, 9, 'GO', 1)
         write(cells, 23, 10, 'B JUMP')
-    if number == 5:
-        write(cells, 10, 11, 'RIDE THE LIFT', 1)
-    if number == 10:
-        write(cells, 2, 7, 'A ONLINE', 1)
+    if number == 2:
+        write(cells, 3, 8, 'SWAP ON THE CHIME', 1)
+    if number == 3:
+        write(cells, 25, 19, 'HOLD', 1)
+        cells[24][25:29] = [9]*4
+    if number == 4:
+        write(cells, 2, 8, 'Y  SHIFT ONE BEAT', 1)
+        write(cells, 2, 10, 'ALIGN THE LIGHTS')
+        cells[20][7] = 14
+        cells[21][7] = 7
+        cells[22][7] = cells[23][7] = 6
+    if room.tracks:
+        for i in range(6):
+            cells[12][4+i] = 98 | ((i+1)<<10)
+            if room.tracks == 2:
+                cells[13][4+i] = 99 | ((i+1)<<10)
+        for col in range(room.left//8+1, room.right//8-1):
+            cells[23][col] = 96
+    if number == 6:
+        cells[18][54] = cells[21][54] = 0
+        cells[22][54] = cells[23][54] = 0
+        cells[18][56] = 14
+        cells[21][56] = 7
+        cells[22][56] = cells[23][56] = 6
+        write(cells, 55, 9, 'Y POWER', 1)
     return cells
 
 
@@ -143,6 +156,8 @@ def screen(end):
              else ['MACHINE AWAKENING', 'B JUMP  Y LINK', 'PRESS START'])
     for y, line in zip((9, 14, 19), lines):
         write(cells, (32-len(line))//2, y, line, int(y != 14))
+    if not end:
+        write(cells, 10, 11, 'PULSE  V1-1', 1)
     return cells
 
 

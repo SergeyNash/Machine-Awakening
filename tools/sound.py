@@ -26,12 +26,26 @@ def bass(t):
             .22 * sin(tau * 165 * t)) * exp(-7 * t)
 
 
+def steel(t):
+    return (.53*sin(tau*86*t) + .25*sin(tau*379*t) + .2*sin(tau*937*t)) * exp(-12*t) + iron(t)*.5
+
+
+def bell(t):
+    return (.66*sin(tau*330*t) + .28*sin(tau*663*t)) * exp(-12*t)
+
+
 samples = [
     synth("heartbeat", .26, lambda t: exp(-13*t) * sin(tau*(49*t + 2*(1-exp(-85*t))))),
     synth("machinery", .09, iron),
     synth("reactor", .32, bass),
     synth("relay", .21, lambda t: exp(-15*t) * sin(tau*660*t)),
     synth("crash", .25, lambda t: rng.uniform(-1, 1) * exp(-14*t)),
+    synth("steel", .31, steel),
+    synth("steam", .24, lambda t: rng.uniform(-1, 1)*min(1, t*80)*exp(-11*t)),
+    synth("bell", .23, bell),
+    synth("spark", .10, lambda t: sin(tau*1220*t)*exp(-45*t)),
+    synth("chord", .64, lambda t: (.37*sin(tau*110*t)+.3*sin(tau*165*t)
+                                  +.24*sin(tau*220*t))*exp(-4*t)),
 ]
 header = bytearray(192)
 struct.pack_into("<4s26s2x8H6B", header, 0, b"IMPM", b"pulse", 2, 0, len(samples),
