@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.0.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.0.1.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'e94c126c58bd7579f99c9fd0c4d07a385bc35d0c' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.0.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: e94c126c58bd7579f99c9fd0c4d07a385bc35d0c
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.0.1.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "b4ad18e428e9a132254fdeed398aaf7c332acdd1321954d4202a869e312f260f  $rom" | sha256sum --check
+          clip=sync-v2.0.1.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "9da52c4dda39a92f847b55ac08fbf2de066bc32f22e33e02b5c6194d972ee1bb  $clip" | sha256sum --check
+          gh release create v2.0.1 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.0.1" --notes "SNES · Исправлена синхронизация звука и курсора в пультах. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
