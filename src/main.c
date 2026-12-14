@@ -172,25 +172,31 @@ static void instrument(u8 id, u8 volume)
         spcEffect(pitch, voice[id], volume + pan[id]);
 }
 
-// Spread attacks across frames so the SPC can service every command.
-// New notes take the front of the beat. Earlier lanes answer underneath.
-static void soundtrack(void)
+// A single clock drives the cursor, collision state and note attacks.
+static void advanceClock(void)
 {
-    u8 id, match, active, pos, note;
     if (++frameInBeat == BEAT)
     {
         frameInBeat = 0;
         pulse = (pulse+1)&15;
     }
+}
+
+static void soundtrack(void)
+{
+    u8 id, match, active, pos, note;
+    if (!room) return;
     active = room != COMPLETE && puzzle && (locked ? playing : configured);
-    pos = bit[pulse & 7];
-    if (!room) return;  // The prologue leaves four beats of silence.
-    if (active && frameInBeat < rows)
+    // Draft rows loop at the panel width. Saved lanes have eight bits.
+    if (active && !frameInBeat)
     {
-        if (notes[frameInBeat] & pos)
-            instrument(route[room*3+frameInBeat], 0xc0);
-        return;
+        pos = bit[pulse & (steps-1)];
+        for (id = 0; id < rows; id++)
+            if (notes[id] & pos)
+                instrument(route[room*3+id], 0xc0);
     }
+    if (locked) return;
+    pos = bit[pulse & 7];
     if (frameInBeat >= 3 && frameInBeat <= 10)
     {
         id = frameInBeat-3;
@@ -326,7 +332,8 @@ static void editScore(u16 keys)
             return;
         }
         notes[lane] ^= bit[col];
-        spcEffect(4+lane, 8, 0x88);
+        if (!playing && (notes[lane] & bit[col]))
+            instrument(route[room*3+lane], 0xc0);
     }
     if (keys & KEY_X)
     {
@@ -376,11 +383,8 @@ static u8 twin(void) { return room == 16 || room == 22; }
 static void sequence(void)
 {
     u8 i, now, next, prev, shotRow;
-    if (++sub == BEAT)
-    {
-        sub = 0;
-        beat = (beat+1) & (steps-1);
-    }
+    sub = frameInBeat;
+    beat = pulse & (steps-1);
     now = bit[beat];
     next = bit[(beat+1) & (steps-1)];
     prev = bit[(beat+steps-1) & (steps-1)];
@@ -424,7 +428,7 @@ static void sequence(void)
                     bolts[i] = 396;
                     break;
                 }
-        if (sub == 13 && (notes[shotRow] & next))
+        if (!locked && sub == 13 && (notes[shotRow] & next))
             spcEffect(6, 6, 0x98);
     }
 }
@@ -550,6 +554,7 @@ static void showFilm(u8 *data, u16 bytes)
             setBrightness(BEAT*16-1-frame);
         else if (frame == 15)
             setBrightness(15);
+        advanceClock();
         soundtrack();
         if (!frameInBeat)
         {
@@ -985,6 +990,7 @@ static void advanceMachines(void)
 {
     s16 previous = deck;
     s16 previousFar = farDeck;
+    advanceClock();
     if (++tick == CYCLE)
     {
         tick = 0;
@@ -1015,7 +1021,7 @@ static void advanceMachines(void)
     else if (tracks)
     {
         deck = pitLeft + 8 + travel(tick);
-        deckVoice(tick, 3, 5);
+        if (!locked) deckVoice(tick, 3, 5);
         if (support == RIDING)
             x += deck - previous;
     }
@@ -1030,7 +1036,7 @@ static void advanceMachines(void)
     if (room == 1 && x >= 330 && x <= 408 && (tick == 0 || tick == BEAT || tick == 2*BEAT ||
         tick == 3*BEAT || tick == 4*BEAT || tick == 5*BEAT))
         spcEffect(5, 1, 0x78);
-    if ((sub == 13 || sub == 3) && (plate() || twin() || room == 10 || room == 24))
+    if (!locked && (sub == 13 || sub == 3) && (plate() || twin() || room == 10 || room == 24))
     {
         u8 cue = sub == 13 ? 1 : 2;
         if (fieldState(plate() ? 0 : 1) == cue || (twin() && fieldState(0) == cue))
@@ -1199,7 +1205,6 @@ int main(void)
     enterRoom(0);
     while (1)
     {
-        spcProcess();
         WaitForVBlank();
         if (room && room != COMPLETE)
         {
@@ -1226,6 +1231,16 @@ int main(void)
             beatLights(leadTick, 17, RGB5(4, 31, 26));
         if (tracks == 2 && !puzzle)
             beatLights(farTick, 18, RGB5(31, 19, 3));
+        // Dispatch queued audio after OAM transfer for the same visible frame.
+        spcProcess();
+        // A second SPC service window per extra row covers the command
+        // acknowledgement without blocking the next controller poll.
+        if (puzzle && !sub && (locked || configured))
+            for (i = 1; i < rows; i++)
+            {
+                spcProcess();
+                spcProcess();
+            }
         pressed = padsDown(0);
         if (!room || room == COMPLETE)
         {
@@ -1236,6 +1251,7 @@ int main(void)
                     bank = (bank + ((pressed & KEY_L) ? 56 : 8)) & 63;
                     downbeat();
                 }
+                advanceClock();
                 soundtrack();
                 listen();
             }
@@ -1289,8 +1305,6 @@ int main(void)
             {
                 if (playing)
                     advanceMachines();
-                else
-                    soundtrack();
                 drawRoom();
                 continue;
             }
