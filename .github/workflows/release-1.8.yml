@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 1.8
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.8.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '90a0ff04eb0f54020ee7bef9e84d669d3be18bcf' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v1.8
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 90a0ff04eb0f54020ee7bef9e84d669d3be18bcf
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v1.8.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "dc2aabdd16d27b6a257d64db20c8b912ef92906a38ceb7812ee3b550860a10ef  $rom" | sha256sum --check
+          clip=walk-v1.8.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "684548e587952684a0796bcb13021c1e97e83d1b2a094ec962824c5d329c1384  $clip" | sha256sum --check
+          gh release create v1.8 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 1.8" --notes "SNES · 8 уровней · 24 секции · 17 пультов · 8 миксов. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
