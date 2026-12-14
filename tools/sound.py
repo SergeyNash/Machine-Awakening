@@ -1,5 +1,5 @@
 """Generate one-shot samples in an Impulse Tracker sample bank for smconv."""
-from math import exp, sin, tau
+from math import exp, sin, tau, tanh
 from pathlib import Path
 import random
 import struct
@@ -22,8 +22,8 @@ def iron(t):
 
 
 def bass(t):
-    return (sin(tau * 55 * t) + .36 * sin(tau * 110 * t) +
-            .22 * sin(tau * 165 * t)) * exp(-7 * t)
+    phase = tau * 55 * t
+    return .82*tanh(1.7*sin(phase)+.68*sin(2*phase)+.44*sin(3*phase))*exp(-6*t)
 
 
 def steel(t):
@@ -34,18 +34,34 @@ def bell(t):
     return (.66*sin(tau*330*t) + .28*sin(tau*663*t)) * exp(-12*t)
 
 
+def snare(t):
+    return (.62*sin(tau*181*t)*exp(-24*t) +
+            .76*rng.uniform(-1,1)*exp(-18*t))
+
+
+def neon(t):
+    phase = tau*220*t
+    return (.5*sin(phase+.85*exp(-20*t)*sin(phase*3)) +
+            .28*sin(phase*1.005)+.16*sin(phase*2))*exp(-9*t)
+
+
 samples = [
     synth("heartbeat", .26, lambda t: exp(-13*t) * sin(tau*(49*t + 2*(1-exp(-85*t))))),
     synth("machinery", .09, iron),
     synth("reactor", .32, bass),
-    synth("relay", .21, lambda t: exp(-15*t) * sin(tau*660*t)),
-    synth("crash", .25, lambda t: rng.uniform(-1, 1) * exp(-14*t)),
-    synth("steel", .31, steel),
-    synth("steam", .24, lambda t: rng.uniform(-1, 1)*min(1, t*80)*exp(-11*t)),
-    synth("bell", .23, bell),
+    synth("relay", .12, lambda t: exp(-15*t) * sin(tau*660*t)),
+    synth("crash", .17, lambda t: rng.uniform(-1, 1) * exp(-14*t)),
+    synth("steel", .21, steel),
+    synth("steam", .14, lambda t: rng.uniform(-1, 1)*min(1, t*80)*exp(-11*t)),
+    synth("bell", .18, bell),
     synth("spark", .10, lambda t: sin(tau*1220*t)*exp(-45*t)),
-    synth("chord", .64, lambda t: (.37*sin(tau*110*t)+.3*sin(tau*165*t)
+    synth("chord", .39, lambda t: (.37*sin(tau*110*t)+.3*sin(tau*165*t)
                                   +.24*sin(tau*220*t))*exp(-4*t)),
+    synth("snare", .19, snare),
+    synth("clap", .14, lambda t: rng.uniform(-1,1)*exp(-19*t)*(.75+.25*sin(300*t))),
+    synth("hat", .09, lambda t: (.66*iron(t)+.34*sin(29000*t)*exp(-40*t))),
+    synth("idle", .49, lambda t: (.38*sin(tau*110*t)+.18*sin(tau*223*t))*min(1,t*20)),
+    synth("neon", .25, neon),
 ]
 header = bytearray(192)
 struct.pack_into("<4s26s2x8H6B", header, 0, b"IMPM", b"pulse", 2, 0, len(samples),

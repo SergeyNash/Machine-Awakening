@@ -106,6 +106,127 @@ static u16 spriteSlot(u16 slot)
     return (slot >> 3)*32 + (slot & 7)*2;
 }
 
+// Each level owns eight instrument lanes. A four-step loop is repeated
+// twice in its byte. Only Y writes the player's draft into the mix.
+static u8 mix[32], bank, pulse, frameInBeat, layers, finished;
+static u8 voice[8] = {0, 5, 10, 11, 12, 9, 2, 1};
+static u8 pan[8] = {8, 5, 9, 11, 6, 9, 8, 10};
+static u8 riff[16] = {4,4,6,4, 4,8,6,4, 3,3,6,3, 4,6,3,6};
+// 4 corresponds to the sample root. Zero is a rest.
+static u8 theme[64] = {
+    4,0,6,0, 8,6,0,4, 3,0,6,0, 8,0,6,3,
+    0,8,4,6, 0,4,3,0, 0,6,3,4, 0,3,6,0,
+    8,6,4,0, 0,3,4,0, 6,4,3,0, 0,6,8,0,
+    4,6,8,6, 4,3,6,0, 3,4,6,8, 6,4,3,0
+};
+static u8 route[39] = {
+    0,0,0, 0,0,0, 0,0,0, 0,0,0,
+    6,0,0, 0,0,0, 0,0,0, 0,1,0,
+    2,3,0, 4,5,0, 0,1,0, 2,3,4, 6,7,5
+};
+
+static void downbeat(void)
+{
+    frameInBeat = BEAT-1;
+    pulse = 15;
+}
+
+static void recordSection(void)
+{
+    u8 i, laneId, mask;
+    for (i = 0; i < rows; i++)
+    {
+        laneId = route[room*3+i];
+        mask = notes[i];
+        if (steps == 4)
+            mask |= mask << 4;
+        mix[bank+laneId] = mask;
+        layers |= bit[laneId];
+    }
+}
+
+static void instrument(u8 id, u8 volume)
+{
+    u8 pitch = 4;
+    if (id == 6)
+        pitch = riff[(pulse+bank/2)&15];
+    else if (id == 5)
+        pitch = pulse < 8 ? 4 : 3;
+    else if (id == 1 || id == 3)
+        pitch = 6;
+    else if (id == 4)
+        pitch = (pulse & 1) ? 5 : 4;
+    if (bank == 24 && id == 5)
+        spcEffect(5, 12, volume + pan[id]);
+    else
+        spcEffect(pitch, voice[id], volume + pan[id]);
+}
+
+// Spread attacks across frames so the SPC can service every command.
+// New notes take the front of the beat. Earlier lanes answer underneath.
+static void soundtrack(void)
+{
+    u8 id, match, active, pos, note;
+    if (++frameInBeat == BEAT)
+    {
+        frameInBeat = 0;
+        pulse = (pulse+1)&15;
+    }
+    active = room != COMPLETE && puzzle && (locked ? playing : configured);
+    pos = bit[pulse & 7];
+    if (active && frameInBeat < rows)
+    {
+        if (notes[frameInBeat] & pos)
+            instrument(route[room*3+frameInBeat], 0xc0);
+        return;
+    }
+    if (frameInBeat >= 3 && frameInBeat <= 10)
+    {
+        id = frameInBeat-3;
+        match = mix[bank+id] & pos;
+        if (match && !(room != COMPLETE && (layers & bit[id])))
+            instrument(id, id == 0 ? 0xb0 : 0x80);
+        return;
+    }
+    if (!layers && !partIndex && !active && room != COMPLETE)
+    {
+        if (!frameInBeat && !(pulse & 1))
+            spcEffect(2, 13, 0x68);
+        return;
+    }
+    // Bass answers the press; the second section adds offbeat hats.
+    if (frameInBeat == 13 && !(mix[bank+6]) && room != CONDUCTOR &&
+        room != 12 && (mix[bank] & pos))
+        instrument(6, 0x80);
+    if (frameInBeat == 19 && (partIndex || room == COMPLETE) && (pulse & 1))
+        spcEffect(6, 12, 0x56);
+    if (frameInBeat == 16 && (finished || room == COMPLETE))
+    {
+        note = theme[bank*2+pulse];
+        if (note)
+            spcEffect(note, 14, (pulse & 1) ? 0x79 : 0x8a);
+    }
+    if (frameInBeat == 23 && !(pulse & 3) && (partIndex == 2 || room == COMPLETE))
+        spcEffect(pulse < 8 ? 4 : 3, 9, 0x58);
+}
+
+// Four selectors and eight columns of the recorded score on SYSTEM ONLINE.
+static void listen(void)
+{
+    u8 i, j, mask;
+    for (i = 0; i < 4; i++)
+        part(160+4*i, 80+24*i, 100, i*8 == bank ? 46 : 40);
+    for (i = 0; i < 8; i++)
+    {
+        mask = 0;
+        for (j = 0; j < 8; j++)
+            if (mix[bank+j] & bit[i])
+                mask |= j < 2 ? 1 : (j < 5 ? 2 : 4);
+        part(176+4*i, 64+i*16, 136, spriteSlot(19+mask));
+    }
+    part(208, 64+(pulse&7)*16, 132, 68);
+}
+
 static void panel(void)
 {
     u16 i, j, tile, count, slot;
@@ -157,6 +278,7 @@ static void editScore(u16 keys)
             notes[i] = edited[i];
         locked = playing = 0;
         rewindScore();
+        downbeat();
         tick = CYCLE-1;
         for (i = 4; i <= 268; i += 4)
             oamSetVisible(i, OBJ_HIDE);
@@ -185,6 +307,8 @@ static void editScore(u16 keys)
     if (keys & KEY_X)
     {
         playing = !playing;
+        if (playing)
+            downbeat();
         tick = CYCLE-1;
         rewindScore();
     }
@@ -197,6 +321,8 @@ static void editScore(u16 keys)
             spcEffect(2, 3, 0xb8);
             return;
         }
+    recordSection();
+    downbeat();
     configured = 1;
     locked = 0;
     playing = 1;
@@ -244,25 +370,6 @@ static void sequence(void)
         deckOn = (notes[0] & now) != 0;
     if (room == 9)
         doorOpen = (notes[1] & now) != 0;
-    if (sub == 6 && !beat)
-        spcEffect(3, 9, 0x58);
-    if (sub == 13 && (beat & 1))
-        spcEffect(5, 1, 0x48);
-    if (!sub)
-    {
-        for (i = 0; i < rows; i++)
-            if (notes[i] & now)
-            {
-                if (first && i < 2)
-                    spcEffect(3+i*3, i ? 5 : 0, 0xd8);
-                else if (hatches && i < 2)
-                    spcEffect(4+i*3, 5, 0xc8);
-                else if (room == CONDUCTOR || (room == 9 && i == 1))
-                    spcEffect(5+beat%3, 7, 0xb8);
-                else
-                    spcEffect(7, 8, 0xe8);
-            }
-    }
     if (volley)
     {
         shotRow = room == 9 ? 0 : 2;
@@ -306,6 +413,11 @@ static void section(u16 next, u16 index)
         oamSetVisible(id, OBJ_HIDE);
     room = next;
     partIndex = index;
+    layers = 0;
+    if (room == 2) mix[bank+6] = 0x55;
+    if (room == 3) mix[bank+2] = 0x44;
+    if (room == 5) mix[bank] = 0x49;
+    if (room == 6) mix[bank+4] = 0xb6;
     geometry(room);
     delay = lead = 0;
     quotas(room);
@@ -337,7 +449,15 @@ static void enterRoom(u16 next)
     camera = tick = paused = walking = bar = partIndex = 0;
     spawn(SPAWN_X);
     if (next == 1)
+    {
+        u16 j;
         nodes = 0;
+        for (j = 0; j < 32; j++)
+            mix[j] = 0;
+    }
+    bank = next == 4 ? 8 : (next == 7 ? 16 : (next >= 10 ? 24 : 0));
+    finished = 0;
+    downbeat();
     if (next && next < COMPLETE)
     {
         section(next, 0);
@@ -350,7 +470,7 @@ static void enterRoom(u16 next)
         for (id = 0; id <= 268; id += 4)
             oamSetVisible(id, OBJ_HIDE);
         room = next;
-        tracks = puzzle = 0;
+        tracks = puzzle = volley = 0;
     }
     if (room <= 3)
     {
@@ -584,6 +704,7 @@ static void advanceMachines(void)
         if (support == FAR_RIDE)
             x += farDeck - previousFar;
     }
+    soundtrack();
     if (puzzle)
         return;
     // Leave the downbeats free for the machines.
@@ -720,7 +841,7 @@ int main(void)
     spcBoot();
     spcSetBank(&SOUNDBANK__);
     spcStop();
-    for (i = 0; i < 10; i++)
+    for (i = 0; i < 15; i++)
         spcLoadEffect(i);
     setMode(BG_MODE1, 0);
     bgInitTileSet(0, &room_tiles, &room_palette, 0,
@@ -768,6 +889,16 @@ int main(void)
         pressed = padsDown(0);
         if (!room || room == COMPLETE)
         {
+            if (room == COMPLETE)
+            {
+                if (pressed & (KEY_L | KEY_R))
+                {
+                    bank = (bank + ((pressed & KEY_L) ? 24 : 8)) & 31;
+                    downbeat();
+                }
+                soundtrack();
+                listen();
+            }
             if (pressed & KEY_START)
                 enterRoom(1);
             continue;
@@ -786,6 +917,8 @@ int main(void)
             {
                 if (playing)
                     advanceMachines();
+                else
+                    soundtrack();
                 drawRoom();
                 continue;
             }
@@ -820,6 +953,7 @@ int main(void)
 
         if (!powered && (pressed & KEY_Y) && support == GROUND && x >= 414 && x <= 448)
         {
+            finished = 1;
             nodes++;
             powered = 1;
             spcEffect(4, 3, 0xc8);

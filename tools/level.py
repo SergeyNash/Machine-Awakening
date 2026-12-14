@@ -171,10 +171,14 @@ def screen(end):
             cells[y][x] = 97
     lines = (['SYSTEM ONLINE', 'NODES 4/4', 'START TO REPLAY'] if end
              else ['MACHINE AWAKENING', 'B JUMP  Y LINK', 'PRESS START'])
-    for y, line in zip((9, 14, 19), lines):
+    for y, line in zip((7, 9, 20) if end else (9, 14, 19), lines):
         write(cells, (32-len(line))//2, y, line, int(y != 14))
+    if end:
+        write(cells, 9, 11, 'L  YOUR MIX  R', 1)
+        write(cells, 10, 15, '1  2  3  4')
+
     if not end:
-        write(cells, 10, 11, 'PULSE  V1-4', 1)
+        write(cells, 10, 11, 'PULSE  V1-5', 1)
     return cells
 
 
