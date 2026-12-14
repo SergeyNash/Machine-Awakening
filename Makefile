@@ -10,6 +10,8 @@ export SOUNDBANK := build/soundbank
 SMCONVFLAGS = -s -o $(SOUNDBANK) -V -b 6
 ROMBANKS := 16
 ROMSIZE := 09
+CARTRIDGETYPE := 02
+SRAMSIZE := 01
 
 include $(PVSNESLIB_HOME)/devkitsnes/snes_rules
 

@@ -17,6 +17,7 @@ class Room(NamedTuple):
     phase: int = 0
 
 
+ZONES = ("SERVICE","REACTOR","FOUNDRY","OVERDRIVE","TIDES","PRISM","SURGE","CORE")
 ROOMS = [
     Room("SIGNAL", 192, 0, 272, 328),
     Room("TRANSFER", left=96, right=416, width=32, tracks=2),
@@ -139,7 +140,7 @@ def layout(room, number):
     else:
         cells[20][54:57] = [15]*3
         cells[24][59:61] = [9, 9]
-    write(cells, 1, 2, f'L{zone+1} {("SERVICE","REACTOR","FOUNDRY","OVERDRIVE","TIDES","PRISM","SURGE","CORE")[zone]}', 1)
+    write(cells, 1, 2, f'L{zone+1} {ZONES[zone]}', 1)
     write(cells, 15, 2, f'{(number-1)%3+1}/3 {room.name}')
     if room.right - room.left > 64:
         for col in range(room.left//8, room.right//8):
@@ -218,16 +219,18 @@ def screen(end):
     for x in (7, 23):
         for y in range(12, 17):
             cells[y][x] = 97
-    lines = (['SYSTEM ONLINE', 'NODES 8/8', 'START TO REPLAY'] if end
-             else ['MACHINE AWAKENING', 'B JUMP  Y LINK', 'PRESS START'])
-    for y, line in zip((7, 9, 20) if end else (9, 14, 19), lines):
+    lines = (['SYSTEM ONLINE', 'NODES 8/8', 'START TO MENU'] if end
+             else ['MACHINE AWAKENING', 'L             R', 'START TO PLAY'])
+    for y, line in zip((7, 9, 20) if end else (7, 11, 18), lines):
         write(cells, (32-len(line))//2, y, line, int(y != 14))
     if end:
         write(cells, 9, 11, 'L  YOUR MIX  R', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
 
     if not end:
-        write(cells, 10, 11, 'PULSE  V1-8', 1)
+        write(cells, 10, 9, 'PULSE  V2-0', 1)
+        write(cells, 8, 15, '1 2 3 4 5 6 7 8')
+        write(cells, 9, 20, 'X MIX AT 8/8')
     return cells
 
 
@@ -346,6 +349,23 @@ def generate():
     maps = [screen(False)] + [layout(r, i) for i, r in enumerate(ROOMS, 1)] + [screen(True)]
     asm, header = [], []
     depth.generate(asm,header)
+    # The title can use the space occupied by editor pages during gameplay.
+    pages = bytearray()
+    for name in ZONES:
+        cells = [[95]*32 for _ in range(32)]
+        write(cells, (32-len(name))//2, 11, name, 1)
+        pages.extend(struct.pack('<1024H', *(v | 0x2000 for row in cells for v in row)))
+    cells = [[95]*32 for _ in range(32)]
+    for y in range(6,15):
+        cells[y][3:29] = [0]*26
+    for y, line in [(7, 'ПАУЗА'), (9, 'START   ПРОДОЛЖИТЬ'), (11, 'SELECT  В МЕНЮ'),
+                    (13, 'ЗАПИСЬ В КОНЦЕ УРОВНЯ')]:
+        label(cells, (32-len(line))//2, y, line, 'a' if y==7 else '6')
+    pause = struct.pack('<1024H', *(v | 0x2000 for row in cells for v in row))
+    for name, data in [('hudNames',pages), ('hudPause',pause)]:
+        Path(f'build/{name}.bin').write_bytes(data)
+        asm.append(f'.section "{name}" superfree\n{name}:\n.incbin "build/{name}.bin"\n.ends')
+        header.append(f'extern u8 {name};')
     for h in (1,2):
         Path(f'build/hudPrompt{h}.bin').write_bytes(editor(1,h))
         asm.append(f'.section "prompt{h}" superfree\nprompt{h}:\n.incbin "build/hudPrompt{h}.bin"\n.ends')
@@ -368,6 +388,8 @@ def generate():
     for i in [0, *range(1,len(maps)-1,3), len(maps)-1]:
         header.append(f"    case {i}:")
         count = 1 if i in (0, len(maps)-1) else 3
+        if i == 0:
+            header.append("        dmaCopyVram(&hudNames, 0x5800, 16384);")
         if i == 1:
             header += ['        dmaCopyVram(&prompt1, 0x6c00, 2048);',
                        '        dmaCopyVram(&prompt2, 0x7000, 2048);']

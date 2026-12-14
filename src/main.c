@@ -238,7 +238,7 @@ static void listen(void)
     part(208, 64+(pulse&7)*16, 132, 68);
 }
 
-static void panel(void)
+static void layoutPanel(void)
 {
     u16 i, j, tile, count, slot;
     u16 start = rows == 1 ? 36 : (steps == 4 ? 36 : 32);
@@ -259,8 +259,21 @@ static void panel(void)
         slot = need[i] == 2 ? 27 : (need[i] == 3 ? 30 : 34);
         part(256+i*4, camera+128, rows == 1 ? 48 : 84+i*16, spriteSlot(slot+count));
     }
+}
+
+// The editor stays in screen coordinates. Refresh only changed cells while
+// the machines animate, so the 24-cell grid does not cost a second VBlank.
+static void refreshCell(u16 r, u16 c)
+{
+    u16 tile = (lane == r && col == c) ? 2 : 0;
+    if (notes[r] & bit[c]) tile++;
+    oamMemory[162+r*32+c*4] = steps == 4 ? 40+tile*2 : spriteSlot(39+tile);
+}
+
+static void panel(void)
+{
     if (playing)
-        part(268, camera+start+beat*stride, 77, steps == 4 ? 68 : 166);
+        part(268, camera+(steps == 4 ? 36+beat*24 : 32+beat*12), 77, steps == 4 ? 68 : 166);
     else
         oamSetVisible(268, OBJ_HIDE);
 }
@@ -619,6 +632,67 @@ static void enterRoom(u16 next)
     setScreenOn();
 }
 
+// One record per cartridge. Only completed levels replace their eight tracks.
+static u8 archive[69], selected;
+static u16 signature(void)
+{
+    u16 i, sum = 0x4d41;
+    for (i = 0; i < 67; i++)
+        sum = (sum << 5) + sum + archive[i];
+    return sum;
+}
+
+static void readArchive(void)
+{
+    u16 i;
+    consoleLoadSram(archive, 69);
+    if (archive[0] != 'M' || archive[1] != 2 || archive[2] > 8 ||
+        signature() != (archive[67] | (archive[68] << 8)))
+    {
+        for (i = 0; i < 69; i++) archive[i] = 0;
+        archive[0] = 'M';
+        archive[1] = 2;
+    }
+    selected = archive[2] == 8 ? 7 : archive[2];
+}
+
+static void checkpoint(void)
+{
+    u16 i, sum;
+    for (i = bank; i < bank+8; i++) archive[i+3] = mix[i];
+    if (archive[2] < nodes) archive[2] = nodes;
+    sum = signature();
+    archive[67] = sum;
+    archive[68] = sum >> 8;
+    consoleCopySram(archive, 69);
+}
+
+static void choose(u16 keys)
+{
+    u16 i;
+    u8 last = archive[2] == 8 ? 7 : archive[2];
+    if (keys & (KEY_L | KEY_LEFT))
+        selected = selected ? selected-1 : last;
+    if (keys & (KEY_R | KEY_RIGHT))
+        selected = selected == last ? 0 : selected+1;
+    for (i = 0; i < 8; i++)
+        part(128+4*i, 64+i*16, 104, i == selected ? 46 : (i <= last ? 42 : 40));
+    if ((keys & KEY_X) && archive[2] == 8)
+    {
+        for (i = 0; i < 64; i++) mix[i] = archive[i+3];
+        nodes = 8;
+        enterRoom(COMPLETE);
+    }
+    else if (keys & KEY_START)
+    {
+        nodes = selected;
+        for (i = 0; i < 64; i++)
+            mix[i] = i < selected*8 ? archive[i+3] : 0;
+        if (!selected) film(0);
+        enterRoom(1+selected*3);
+    }
+}
+
 // The SNES sees two adjacent 256-pixel pages at a time. Slide the
 // map base by one page as the camera moves across the six pages.
 static void scrollLevel(void)
@@ -628,7 +702,11 @@ static void scrollLevel(void)
     bgSetMapPtr(0, 0x3000 + (world >> 8) * 1024, SC_64x32);
     bgSetScroll(0, world & 255, 0);
     bgSetScroll(2, (world >> 2) & 255, 0);
-    if (locked && room == 1 && hint)
+    if (!room)
+        bgSetMapPtr(1, 0x5800 + selected*1024, SC_32x32);
+    else if (paused)
+        bgSetMapPtr(1, 0x7800, SC_32x32);
+    else if (locked && room == 1 && hint)
         bgSetMapPtr(1, hint == 1 ? 0x6c00 : 0x7000, SC_32x32);
     else
         bgSetMapPtr(1, (locked ? 0x6000 : 0x5000) + partIndex * 1024, SC_32x32);
@@ -1116,6 +1194,8 @@ int main(void)
         setPaletteColor(i+1, RGB5(6, 8, 10));
         setPaletteColor(i+2, RGB5(6, 8, 10));
     }
+    dmaCopyVram(&hudPause, 0x7800, 2048);
+    readArchive();
     enterRoom(0);
     while (1)
     {
@@ -1159,23 +1239,52 @@ int main(void)
                 soundtrack();
                 listen();
             }
-            if (pressed & KEY_START)
+            if (!room)
+                choose(pressed);
+            else if (pressed & KEY_START)
             {
-                if (!room) film(0);
-                enterRoom(1);
+                selected = 0;
+                enterRoom(0);
             }
             continue;
         }
         if (!locked && (pressed & KEY_START))
         {
             paused = !paused;
-            setBrightness(paused ? 7 : 15);
+            REG_TM = paused ? 0x07 : 0x17; // Keep sprites clear of the pause text.
+            setBrightness(paused ? 11 : 15);
         }
         if (paused)
+        {
+            if (pressed & KEY_SELECT)
+            {
+                selected = bank >> 3;
+                REG_TM = 0x17;
+                enterRoom(0);
+            }
             continue;
+        }
         if (locked)
         {
+            u16 oldLane = lane, oldCol = col;
             editScore(pressed);
+            if (locked && pressed)
+            {
+                if (pressed & KEY_SELECT)
+                    layoutPanel();
+                else
+                {
+                    refreshCell(oldLane, oldCol);
+                    refreshCell(lane, col);
+                    if (pressed & KEY_B)
+                    {
+                        u16 count = hits(lane);
+                        u16 slot = need[lane] == 2 ? 27 : (need[lane] == 3 ? 30 : 34);
+                        oamMemory[258+lane*4] = spriteSlot(slot+count);
+                        if (room == 1) hint = count;
+                    }
+                }
+            }
             if (locked)
             {
                 if (playing)
@@ -1203,6 +1312,7 @@ int main(void)
             locked = 1;
             playing = 0;
             rewindScore();
+            layoutPanel();
             drawRoom();
             continue;
         }
@@ -1242,6 +1352,7 @@ int main(void)
         }
         if (partIndex == 2 && powered && doorOpen && x >= DOOR_X + 8 && support == GROUND)
         {
+            checkpoint();
             if (room == 6 || room == 12 || room == 18 || room == 24)
                 film(room / 6);
             enterRoom(room + 1);
