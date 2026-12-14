@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.0.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '2b91d6ff687b81502b862424b8be7e2c1cb09310' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 2b91d6ff687b81502b862424b8be7e2c1cb09310
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.0.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "0d3ca41fc7e180daa4b779f4b48d6c1e8303bb3aa63088246e1a9ea04b23baa3  $rom" | sha256sum --check
+          clip=walk-v2.0.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "e62170170ac8005fb7a15f0091b159cb7a30f5322e129674c573d3ce8a26d137  $clip" | sha256sum --check
+          gh release create v2.0 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.0" --notes "SNES · Выбор уровней · Сохранение прогресса и миксов · Улучшен ввод в CORE. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
