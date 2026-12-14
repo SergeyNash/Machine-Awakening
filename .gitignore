@@ -1,0 +1,11 @@
+/build/
+/hdr.asm
+/*.log
+/*.sfc
+/*.sym
+/*.map
+/*.lk
+*.obj
+*.ps
+/linkfile
+/*.symfull
