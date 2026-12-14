@@ -1,0 +1,23 @@
+name: Publish Machine Awakening Pulse 1.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.2.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '3cc08078f909a1337422454e97cdf4224c2d74e9' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v1.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 3cc08078f909a1337422454e97cdf4224c2d74e9
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v1.2.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "3c38c7a2e9d37a07e4a01f64de3d4e841d4c5d0d1c7ff68025bc40a57ea9bf1d  $rom" | sha256sum --check
+          gh release create v1.2 "$rom" --target "$SOURCE" --title "Machine Awakening 1.2" --notes "SNES · 4 уровня · 12 секций. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
