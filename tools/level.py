@@ -126,31 +126,17 @@ def layout(room, number):
     if number == 3:
         write(cells, 25, 19, 'HOLD', 1)
         cells[24][25:29] = [9]*4
-    if number == 4:
-        write(cells, 2, 8, 'Y  SHIFT ONE BEAT', 1)
-        write(cells, 2, 10, 'ALIGN THE LIGHTS')
-        cells[20][7] = 14
-        cells[21][7] = 7
-        cells[22][7] = cells[23][7] = 6
-    if room.tracks:
+    if room.tracks and number != 4:
         for i in range(6):
             cells[12][4+i] = 98 | ((i+1)<<10)
             if room.tracks == 2:
                 cells[13][4+i] = 99 | ((i+1)<<10)
         for col in range(room.left//8+1, room.right//8-1):
             cells[23][col] = 96
-    if number in (7, 8, 10, 12):
-        label = {7: "Y MATCH", 8: "Y THREE APART", 10: "X Y OPPOSITE", 12: "X Y MATCH BEAT 1"}
-        write(cells, 2, 7, label[number], 1)
-        for i in range(6):
-            cells[10][4+i] = 98 | ((i+1)<<10)
-            cells[11][4+i] = 99 | ((i+1)<<10)
-        cells[20][7] = 7
-        cells[21][7] = cells[22][7] = cells[23][7] = 6
-        if number == 12:
-            write(cells, 3, 9, "1")
-            for i in range(6):
-                cells[9][4+i] = 101 | ((i+1)<<10)
+    if number in LANES:
+        write(cells, 1, 7, 'Y EDIT', 1)
+        cells[20][4] = 7
+        cells[21][4] = cells[22][4] = cells[23][4] = 6
     if number in (8, 11):
         for start in (18, 36):
             for y in range(24, 28):
@@ -184,8 +170,37 @@ def screen(end):
     for y, line in zip((9, 14, 19), lines):
         write(cells, (32-len(line))//2, y, line, int(y != 14))
     if not end:
-        write(cells, 10, 11, 'PULSE  V1-2', 1)
+        write(cells, 10, 11, 'PULSE  V1-3', 1)
     return cells
+
+
+LANES = {
+    1: [('PRESS', 2)], 4: [('DECK B ON', 3)],
+    7: [('PRESS A', 2), ('PRESS B', 2)],
+    8: [('FLOOR A', 2), ('FLOOR B', 2)],
+    9: [('SHOT', 2), ('DOOR OPEN', 2)],
+    10: [('PRESS A', 4), ('PRESS B', 4)],
+    11: [('FLOOR A', 4), ('FLOOR B', 4), ('SHOT', 2)],
+    12: [('PRESS A', 4), ('PRESS B', 4), ('SHOT', 2)],
+}
+
+
+def editor(i):
+    cells = [[95]*32 for _ in range(32)]
+    for y in range(1, 16):
+        cells[y] = [0]*32
+    write(cells, 1, 2, 'BEAT LAB    B SET    X PLAY', 1)
+    write(cells, 1, 4, 'NEED')
+    for j in range(8 if i >= 9 else 4):
+        write(cells, 13+j*2, 4, str(j+1))
+    for j, (name, count) in enumerate(LANES[i]):
+        write(cells, 1, 6+j*2, f'{count} {name}', 1)
+    write(cells, 1, 13, 'SELECT CLEAR    Y RUN', 1)
+    write(cells, 1, 15, 'FILL EACH ROW TO ITS NUMBER')
+    write(cells, 1, 21, 'ON', 1)
+    write(cells, 5, 21, ('FLOOR SOLID' if i in (8,11) else 'PRESS DOWN' if i in (1,7,10,12) else 'DECK B SOLID' if i == 4 else 'SHOT OR OPEN'))
+    write(cells, 1, 25, 'IN GAME   SELECT TO EDIT')
+    return struct.pack('<1024H', *(v | 0x2000 for row in cells for v in row))
 
 
 def generate():
@@ -200,12 +215,18 @@ def generate():
         data = [v for page in (0, 32) for row in cells for v in row[page:page+32]]
         Path(f"build/map{i}.bin").write_bytes(struct.pack("<2048H", *data))
         asm.append(f'.section "map{i}" superfree\nmap{i}:\n.incbin "build/map{i}.bin"\nhud{i}:\n.incbin "build/hud{i}.bin"\n.ends')
+        if i in LANES:
+            Path(f"build/hudEdit{i}.bin").write_bytes(editor(i))
+            asm.append(f'.section "edit{i}" superfree\nedit{i}:\n.incbin "build/hudEdit{i}.bin"\n.ends')
+            header.append(f"extern u8 edit{i};")
         header.append(f"extern u8 map{i}, hud{i};")
     header += ['static void loadMap(u16 room)', '{', '    switch (room)', '    {']
     for i in [0, 1, 4, 7, 10, len(maps)-1]:
         header.append(f"    case {i}:")
         count = 1 if i in (0, len(maps)-1) else 3
         for part in range(count):
+            if i+part in LANES:
+                header.append(f"        dmaCopyVram(&edit{i+part}, {0x6000 + part*1024:#x}, 2048);")
             header.append(f"        dmaCopyVram(&map{i+part}, {0x3000 + part*2048:#x}, 4096);")
             header.append(f"        dmaCopyVram(&hud{i+part}, {0x5000 + part*1024:#x}, 2048);")
         header.append("        break;")
@@ -213,5 +234,10 @@ def generate():
     for i, r in enumerate(ROOMS, 1):
         header.append(f'    case {i}: configure({", ".join(map(str, r[1:]))}); break;')
     header += ['    }', '}']
+    header += ['static void quotas(u16 id)', '{', '    switch (id)', '    {']
+    for i, lanes in LANES.items():
+        counts = [n for _, n in lanes] + [0]*3
+        header.append(f'    case {i}: rows = {len(lanes)}; need[0] = {counts[0]}; need[1] = {counts[1]}; need[2] = {counts[2]}; break;')
+    header += ['    default: rows = 0;', '    }', '}']
     Path('build/maps.inc').write_text('\n'.join(asm)+'\n')
     Path('build/level.h').write_text('\n'.join(header)+'\n')

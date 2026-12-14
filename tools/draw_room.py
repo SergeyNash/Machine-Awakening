@@ -110,10 +110,19 @@ def robot_tiles():
              "3333333333333333", "1111111111111111"] + ["0"*16]*8
     warning = [row.replace("7", "a").replace("5","8") for row in hatch]
     lock = ["1881188118811881" if i%4 < 2 else "8118811881188118" for i in range(16)]
-    graphics = bytearray(64 * 32)
+    graphics = bytearray(128 * 32)
     amber = [row.replace("7", "8") for row in platform]
     sprites = (pixels, head, shaft, sparks, platform, stride, leap, amber,
                dart, hatch, warning, lock)
+    for edge, fill in [('3','1'),('5','7'),('8','1'),('8','7'),('7','7'),('a','a')]:
+        line = '0'+edge*14+'0'
+        sprites += (['0'*16, line, line]+['0'+edge*2+fill*10+edge*2+'0']*10+[line,line,'0'*16],)
+    sprites += (['8888888888888888']*3+['0'*16]*13,)
+    for mask in range(8):
+        mini = []
+        for lane, ink in enumerate("785"):
+            mini += ["1"+(ink if mask & (1<<lane) else "2")*14+"1"]*4 + ["1"*16]
+        sprites += (mini+["1"*16],)
     for slot, sprite in enumerate(sprites):
         for y in (0, 8):
             for x in (0, 8):
