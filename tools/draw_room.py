@@ -1,6 +1,7 @@
 """Draw the calibration bay and encode its graphics as SNES assets."""
 
 import level
+import story
 import struct
 import sys
 from pathlib import Path
@@ -193,6 +194,7 @@ def main():
     output = Path(sys.argv[1])
     output.parent.mkdir(parents=True, exist_ok=True)
     level.generate()
+    story.generate(tile, palette, ROBOT, level.GLYPHS)
     sections = [
         ("room_tiles", background_tiles()),
         ("room_palette", palette(ROOM_PALETTE)),

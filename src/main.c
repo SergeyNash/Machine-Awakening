@@ -184,6 +184,7 @@ static void soundtrack(void)
     }
     active = room != COMPLETE && puzzle && (locked ? playing : configured);
     pos = bit[pulse & 7];
+    if (!room) return;  // The prologue leaves four beats of silence.
     if (active && frameInBeat < rows)
     {
         if (notes[frameInBeat] & pos)
@@ -502,6 +503,55 @@ static void section(u16 next, u16 index)
         deck += travel(tick);
     if (tracks == 2)
         farDeck -= travel(farTick);
+}
+
+static u8 cinema;
+
+// Use the level's VRAM during transitions. enterRoom reloads it on exit.
+static void showFilm(u8 *data, u16 bytes)
+{
+    u16 i, frame;
+    cinema = 1;
+    setScreenOff();
+    for (i = 0; i <= 360; i += 4)
+        oamSetVisible(i, OBJ_HIDE);
+    bgSetDisable(1);
+    bgSetDisable(2);
+    bgSetScroll(0, 0, 0);
+    bgSetGfxPtr(0, 0x3000);
+    dmaCopyCGram(data, 0, 32);
+    dmaCopyVram(data + 32, 0x5000, 8192);
+    dmaCopyVram(data + 8224, 0x3000, bytes);
+    bgSetMapPtr(0, 0x5000, SC_32x32);
+    downbeat();
+    setScreenOn();
+    for (frame = 0; frame < BEAT*16; frame++)
+    {
+        spcProcess();
+        WaitForVBlank();
+        if (padsDown(0) & KEY_START)
+            break;
+        if (frame < 15)
+            setBrightness(frame);
+        else if (frame >= BEAT*16-15)
+            setBrightness(BEAT*16-1-frame);
+        else if (frame == 15)
+            setBrightness(15);
+        soundtrack();
+        if (!frameInBeat)
+        {
+            if (room == 6)
+                setPaletteColor(11, (mix[0] & bit[pulse & 7]) ? RGB5(31,30,20) : RGB5(5,10,16));
+            bgSetMapPtr(0, 0x5000 + ((pulse & 3) << 10), SC_32x32);
+            if (room != 6 && (pulse & 7) < 4)
+                spcEffect(2, 13, pulse & 1 ? 0x70 : 0xa0);
+        }
+    }
+    setScreenOff();
+    dmaCopyCGram(&room_palette, 0, 32);
+    bgSetGfxPtr(0, 0x2000);
+    bgSetEnable(1);
+    cinema = 0;
 }
 
 static void enterRoom(u16 next)
@@ -1110,7 +1160,10 @@ int main(void)
                 listen();
             }
             if (pressed & KEY_START)
+            {
+                if (!room) film(0);
                 enterRoom(1);
+            }
             continue;
         }
         if (!locked && (pressed & KEY_START))
@@ -1189,6 +1242,8 @@ int main(void)
         }
         if (partIndex == 2 && powered && doorOpen && x >= DOOR_X + 8 && support == GROUND)
         {
+            if (room == 6 || room == 12 || room == 18 || room == 24)
+                film(room / 6);
             enterRoom(room + 1);
             continue;
         }

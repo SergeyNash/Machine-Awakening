@@ -1,10 +1,20 @@
-# Machine Awakening · 1.8
+# Machine Awakening · 1.9
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v1.8/machine-awakening-v1.8.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v1.9/machine-awakening-v1.9.sfc) · [Проверки](RELEASE.md)
 
-[Видео из Snes9x, 30 секунд](https://github.com/SergeyNash/Machine-Awakening/releases/download/v1.8/walk-v1.8.mp4) · [Снимки Snes9x](screenshots/v1.8.png)
+[Видео из Snes9x, 23 секунды](https://github.com/SergeyNash/Machine-Awakening/releases/download/v1.9/walk-v1.9.mp4) · [Снимки Snes9x](screenshots/v1.9.png)
 
-![Уровни 5–8](screenshots/v1.8.png)
+![Пролог, пульт и ответ города](screenshots/v1.9.png)
+
+## Четыре удара
+
+Десять лет ремонтный робот обслуживал пустой город. Однажды кто-то постучал по трубам снизу. Четыре удара, пауза, ещё четыре. Чтобы узнать, кто там, нужно вернуть питание восьми узлам.
+
+Пять коротких сцен на русском идут в начале игры и после каждого второго уровня. Каждая занимает 16 долей, около семи секунд. Start пропускает текущую сцену. Если ничего не нажимать, игра продолжится сама. После финала можно прослушать свои миксы или нажать Start для повторной игры без пролога.
+
+Попробуйте поставить на первом прессе два удара подряд. После второго уровня посмотрите на окно в центре города. Оно повторяет ваш рисунок.
+
+[Уровни 5–8 в версии 1.8](screenshots/v1.8.png)
 
 ## Что попробовать в 1.8
 
