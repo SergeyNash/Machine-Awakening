@@ -1,8 +1,14 @@
-# Machine Awakening · 1.5
+# Machine Awakening · 1.6
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v1.5/machine-awakening-v1.5.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v1.6/machine-awakening-v1.6.sfc) · [Проверки](RELEASE.md)
 
-![Пульты на уровне](screenshots/v1.4.png)
+![Четыре уровня](screenshots/v1.6.png)
+
+## Как пройти под прессом
+
+Можно упереться в бок опущенной плиты и ждать. Когда она поднимется, робот продолжит движение, если держать направление. Полосы под плитой показывают её ширину. Если при ударе центр робота остался под прессом, он вернётся к контрольной точке.
+
+[Кадры проверки у края плиты](screenshots/press-v1.6.png)
 
 ## Музыка уровня
 

@@ -1,6 +1,7 @@
 """Generate level geometry, SNES map pages and matching C definitions."""
 from pathlib import Path
 import struct
+import depth
 from typing import NamedTuple
 
 
@@ -87,12 +88,21 @@ def layout(room, number):
             cells[8][c+j] = art(['22222222','33333333','11111111','11111111']*2)
             cells[9][c+j] = cells[8][c+j]
             cells[13][c+j] = art(['11111111','cccccccc','66666666','cccccccc','44444444','33333333','22222222','11111111'])
+    for x in range(64):
+        if x % 16 not in (0,15):
+            for y in range(7,23):
+                cells[y][x] = 95
+        elif x%16==15:
+            for y in range(7,23):
+                cells[y][x] = 5 if y%5 else 1
+        if x%16 in (6,7,8,9):
+            cells[7][x] = art(['11111111','55555555','cccccccc','66666666','cccccccc','33333333','22222222','00000000'])
     cells[24] = [3]*64
     cells[25] = [9]*64
     cells[26] = cells[27] = [5]*64
     for x in range(room.left//8, room.right//8):
         for y in range(15, 28):
-            cells[y][x] = 0
+            cells[y][x] = 95 if y < 22 else 0
     if room.left:
         cells[25][room.left//8-1] = cells[25][room.right//8] = 4
     for index, center in enumerate((room.press, room.second)):
@@ -100,12 +110,15 @@ def layout(room, number):
             continue
         mid = center//8
         for y in range(6, 24):
-            cells[y][mid-4:mid+4] = [0]*8
-            if y < 14:
+            cells[y][mid-4:mid+4] = [95]*8
+            if y < 10:
                 cells[y][mid-1:mid+1] = [12, 13]
         for y in (14, 15, 22):
             cells[y][mid-4] = cells[y][mid+3] = 94 if index else 10
-        cells[25][mid-3:mid+3] = [4]*6
+        half = 2 if number==1 else 3
+        cells[25][mid-half:mid+half] = [4]*(half*2)
+        for dx in (-half,half-1):
+            cells[24][mid+dx] = art(['aaaaaaaa','77777777','66666666','55555555','33333333','22222222','11111111','11111111'])
     if number % 3 == 0:
         for y in range(15, 24):
             cells[y][57:63] = [6] + [8]*4 + [6]
@@ -178,7 +191,7 @@ def screen(end):
         write(cells, 10, 15, '1  2  3  4')
 
     if not end:
-        write(cells, 10, 11, 'PULSE  V1-5', 1)
+        write(cells, 10, 11, 'PULSE  V1-6', 1)
     return cells
 
 
@@ -276,6 +289,7 @@ def editor(i, hint=0):
 def generate():
     maps = [screen(False)] + [layout(r, i) for i, r in enumerate(ROOMS, 1)] + [screen(True)]
     asm, header = [], []
+    depth.generate(asm,header)
     for h in (1,2):
         Path(f'build/hudPrompt{h}.bin').write_bytes(editor(1,h))
         asm.append(f'.section "prompt{h}" superfree\nprompt{h}:\n.incbin "build/hudPrompt{h}.bin"\n.ends')

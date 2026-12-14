@@ -280,7 +280,7 @@ static void editScore(u16 keys)
         rewindScore();
         downbeat();
         tick = CYCLE-1;
-        for (i = 4; i <= 268; i += 4)
+        for (i = 4; i <= 300; i += 4)
             oamSetVisible(i, OBJ_HIDE);
         return;
     }
@@ -328,7 +328,7 @@ static void editScore(u16 keys)
     playing = 1;
     rewindScore();
     tick = CYCLE-1;
-    for (i = 4; i <= 268; i += 4)
+    for (i = 4; i <= 300; i += 4)
         oamSetVisible(i, OBJ_HIDE);
 }
 
@@ -409,7 +409,7 @@ static void spawn(s16 start)
 static void section(u16 next, u16 index)
 {
     u16 id;
-    for (id = 4; id <= 268; id += 4)
+    for (id = 4; id <= 300; id += 4)
         oamSetVisible(id, OBJ_HIDE);
     room = next;
     partIndex = index;
@@ -460,6 +460,10 @@ static void enterRoom(u16 next)
     downbeat();
     if (next && next < COMPLETE)
     {
+        backdrop(bank >> 3);
+        bgSetGfxPtr(2, 0x1000);
+        bgSetMapPtr(2, 0x7400, SC_32x32);
+        bgSetEnable(2);
         section(next, 0);
         oamSet(0, x, y / SUBPIXELS, 3, 0, 0, 0, 0);
         oamSetEx(0, OBJ_SMALL, OBJ_SHOW);
@@ -467,8 +471,9 @@ static void enterRoom(u16 next)
     else
     {
         u16 id;
-        for (id = 0; id <= 268; id += 4)
+        for (id = 0; id <= 300; id += 4)
             oamSetVisible(id, OBJ_HIDE);
+        bgSetDisable(2);
         room = next;
         tracks = puzzle = volley = 0;
     }
@@ -505,6 +510,7 @@ static void scrollLevel(void)
 
     bgSetMapPtr(0, 0x3000 + (world >> 8) * 1024, SC_64x32);
     bgSetScroll(0, world & 255, 0);
+    bgSetScroll(2, (world >> 2) & 255, 0);
     if (locked && room == 1 && hint)
         bgSetMapPtr(1, hint == 1 ? 0x6c00 : 0x7000, SC_32x32);
     else
@@ -528,15 +534,35 @@ static void drawPress(u16 base, s16 center, u16 time)
 {
     u16 i;
     u16 top = pressTop(time);
+    u16 fx = base == 4 ? 272 : 280;
+    s16 half = room == 1 ? 16 : 24;
+    if (time >= IMPACT && time < IMPACT+8)
+    {
+        s16 age = time - IMPACT;
+        part(fx, center-half-10-age, 177-age, 168);
+        part(fx+4, center+half-6+age, 177-age, 168);
+    }
+    else if (time >= LIFT)
+    {
+        s16 age = time-LIFT;
+        part(fx, center-half-10-age, 160-age*2, 170);
+        part(fx+4, center+half-6+age, 160-age*2, 170);
+    }
+    else
+    {
+        oamSetVisible(fx, OBJ_HIDE);
+        oamSetVisible(fx+4, OBJ_HIDE);
+    }
     for (i = 0; i < 3; i++)
         if (room != 1 || i < 2)
             part(base + i * 4, center - (room == 1 ? 16 : 24) + i * 16, top, 2);
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < 6; i++)
     {
+        u16 id = i < 4 ? base + 12 + i*4 : fx + i*4;
         if (top >= 64 + i * 16)
-            part(base + 12 + i * 4, center - 8, top - 16 - i * 16, 4);
+            part(id, center - 8, top - 16 - i * 16, 4);
         else
-            oamSetVisible(base + 12 + i * 4, OBJ_HIDE);
+            oamSetVisible(id, OBJ_HIDE);
     }
 }
 
@@ -622,7 +648,9 @@ static void drawRoom(void)
     else if (!support)
         pose = 12;
     else if (walking && (tick & 4))
-        pose = 10;
+        pose = (tick & 8) ? 10 : 172;
+    else if (!walking && tick >= 152)
+        pose = 174;
     if (x + 16 <= camera)
         oamSetVisible(0, OBJ_HIDE);
     else
@@ -736,11 +764,7 @@ static void beatLights(u16 time, u8 entry, u16 color)
     previous[slot] = entry;
 }
 
-static u8 crushed(s16 center, u16 time)
-{
-    return center && x + 14 > center - (room == 1 ? 16 : 24) && x + 2 < center + (room == 1 ? 16 : 24) &&
-           y / SUBPIXELS + 1 < pressTop(time) + 16;
-}
+#include "press.h"
 
 static u8 hitBolt(void)
 {
@@ -764,7 +788,7 @@ static u8 solidFloor(void)
     return x + 3 < pitLeft || x + 13 > pitRight;
 }
 
-static void moveRobot(u16 held, u16 pressed)
+static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
 {
     s16 previousY = y;
     walking = (held & (KEY_LEFT | KEY_RIGHT)) != 0;
@@ -826,7 +850,8 @@ static void moveRobot(u16 held, u16 pressed)
     }
     if (!hatches && y > FLOOR_Y && (x + 3 < pitLeft || x + 13 > pitRight))
         x = x < (pitLeft + pitRight) / 2 ? pitLeft - 3 : pitRight - 13;
-    if (y >= 214 * SUBPIXELS || crushed(first, leadTick) || crushed(second, otherTick) ||
+    if (y >= 214 * SUBPIXELS || pressContact(first, leadTick, oldX, topA) ||
+        pressContact(second, otherTick, oldX, topB) ||
         (volley && hitBolt() && y > 165 * SUBPIXELS))
     {
         recovery = 24;
@@ -836,7 +861,8 @@ static void moveRobot(u16 held, u16 pressed)
 
 int main(void)
 {
-    u16 pressed;
+    u16 pressed, topA, topB;
+    s16 oldX;
     u16 i, color;
     spcBoot();
     spcSetBank(&SOUNDBANK__);
@@ -867,6 +893,10 @@ int main(void)
         WaitForVBlank();
         if (room && room != COMPLETE)
         {
+            u16 phaseLight = frameInBeat >> 2;
+            if (phaseLight > 3)
+                phaseLight = 3;
+            setPaletteColor(27, glow[(bank >> 1) + phaseLight]);
             setPaletteColor(INDICATOR_COLOR, ((puzzle && configured) || (partIndex == 2 && powered)) ? RGB5(9,28,19) : RGB5(29,13,3));
             if (partIndex == 2 && powered)
             {
@@ -927,7 +957,7 @@ int main(void)
         else if (puzzle && ((pressed & KEY_SELECT) || ((pressed & KEY_Y) && x <= 56 && support == GROUND && !recovery)))
         {
             u16 id;
-            for (id = 4; id <= 268; id += 4)
+            for (id = 4; id <= 300; id += 4)
                 oamSetVisible(id, OBJ_HIDE);
             if (pressed & KEY_SELECT)
                 spawn(SPAWN_X);
@@ -940,6 +970,9 @@ int main(void)
             drawRoom();
             continue;
         }
+        oldX = x;
+        topA = pressTop(leadTick);
+        topB = pressTop(otherTick);
         advanceMachines();
         if (recovery)
         {
@@ -949,7 +982,7 @@ int main(void)
             }
         }
         else
-            moveRobot(padsCurrent(0), pressed);
+            moveRobot(padsCurrent(0), pressed, oldX, topA, topB);
 
         if (!powered && (pressed & KEY_Y) && support == GROUND && x >= 414 && x <= 448)
         {

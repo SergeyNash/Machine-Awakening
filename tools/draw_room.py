@@ -87,10 +87,10 @@ def robot_tiles():
     # A 16x16 SNES sprite reads the bottom pair one 16-tile row later.
     pixels = [row.replace(".", "0") for row in ROBOT]
     head = ["1111111111111111", "4444444444444444", "3333333333333333",
-            "3151222222221513", "3111222222221113", "1111111111111111"]
+            "3151222332221513", "3111222332221113", "1111111111111111"]
     for row in range(6):
         head.append("".join("8" if (x + row) % 8 < 4 else "1" for x in range(16)))
-    head.extend(["1111111111111111", "4444444444444444",
+    head.extend(["1111111111111111", "3777777777777773",
                  "3333333333333333", "1111111111111111"])
     shaft = ["1123454322344321"] * 14 + ["1222222222222221", "1333333333333331"]
     sparks = ["".join("8" if abs(x - 8) == abs(y - 8) else "0"
@@ -138,6 +138,16 @@ def robot_tiles():
         line = edge*10+'0'*6
         sprites += (['0'*16]*2+[line]+[edge+fill*8+edge+'0'*6]*8+[line]+['0'*16]*4,)
     sprites += (['8'*10+'0'*6]*2+['0'*16]*14,)
+    # Slots 44-47: impact flecks, pressure vapour and a second run pose.
+    flash = [''.join('5' if (x,y) in ((3,8),(10,4),(12,11)) else
+                     '8' if (x,y) in ((4,9),(9,5),(11,12),(7,13),(2,6)) else '0'
+                     for x in range(16)) for y in range(16)]
+    vapour = [''.join('4' if (x-6)**2+(y-8)**2<32 and (x+3*y)%5==0 else '0'
+                      for x in range(16)) for y in range(16)]
+    run = pixels[:12] + ['0000122112231000','0001221001233100',
+                         '0013310000111100','0011110000000000']
+    blink = pixels[:4]+['0001431111111000','0001431777711000']+pixels[6:]
+    sprites += (flash, vapour, run, blink)
     for slot, sprite in enumerate(sprites):
         for y in (0, 8):
             for x in (0, 8):
