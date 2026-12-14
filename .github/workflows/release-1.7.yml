@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 1.7
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.7.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '58ad0e47e58223f72335e1e901e1cd3d39f64684' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v1.7
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 58ad0e47e58223f72335e1e901e1cd3d39f64684
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v1.7.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "1be111a076d1fb5c386a3899800664375a1e1e34d2ff40d2778f31e1daf8d185  $rom" | sha256sum --check
+          clip=walk-v1.7.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "733ad275b7ebc316c8d341aeceb2498faa9e220fd686ee2471c6255dfd9ae4f7  $clip" | sha256sum --check
+          gh release create v1.7 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 1.7" --notes "SNES · Свободный проход у пультов · Бесшовные секции · Конвейер, лифт, разряды и лазер. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
