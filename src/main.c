@@ -42,7 +42,7 @@ static u16 tick, otherTick, room, phase;
 static s16 first, second, pitLeft, pitRight, deckY, deckWidth;
 static u8 tracks, walking, nodes;
 static u16 farTick, delay;
-static u8 bar;
+static u8 panelFlash;
 #define FAR_RIDE 3
 
 static u16 lamp(u16 time)
@@ -182,12 +182,19 @@ static void advanceClock(void)
     }
 }
 
-static void soundtrack(void)
+// Past sections belong to the arrangement, never to the live panel.
+static u8 localScore(void)
+{
+    return room != 1 || x < 280;
+}
+
+static void soundtrack(u8 arrangement)
 {
     u8 id, match, active, pos, note;
     if (!room) return;
     active = room != COMPLETE && puzzle && (locked ? playing : configured);
     // Draft rows loop at the panel width. Saved lanes have eight bits.
+    if (!arrangement && !localScore()) return;
     if (active && !frameInBeat)
     {
         pos = bit[pulse & (steps-1)];
@@ -195,7 +202,7 @@ static void soundtrack(void)
             if (notes[id] & pos)
                 instrument(route[room*3+id], 0xc0);
     }
-    if (locked) return;
+    if (!arrangement) return;
     pos = bit[pulse & 7];
     if (frameInBeat >= 3 && frameInBeat <= 10)
     {
@@ -203,12 +210,6 @@ static void soundtrack(void)
         match = mix[bank+id] & pos;
         if (match && !(room != COMPLETE && (layers & bit[id])))
             instrument(id, id == 0 ? 0xb0 : 0x80);
-        return;
-    }
-    if (!layers && !partIndex && !active && room != COMPLETE)
-    {
-        if (!frameInBeat && !(pulse & 1))
-            spcEffect(2, 13, 0x68);
         return;
     }
     // Bass answers the press; the second section adds offbeat hats.
@@ -278,6 +279,20 @@ static void refreshCell(u16 r, u16 c)
 
 static void panel(void)
 {
+    u16 r;
+    if (panelFlash && (!playing || sub == 6 || !sub))
+    {
+        for (r = 0; r < rows; r++)
+            refreshCell(r, panelFlash-1);
+        panelFlash = 0;
+    }
+    if (playing && !sub)
+    {
+        for (r = 0; r < rows; r++)
+            if (notes[r] & bit[beat])
+                oamMemory[162+r*32+beat*4] = steps == 4 ? 228 : 230;
+        panelFlash = beat+1;
+    }
     if (playing)
         part(268, camera+(steps == 4 ? 36+beat*24 : 32+beat*12), 77, steps == 4 ? 68 : 166);
     else
@@ -428,8 +443,7 @@ static void sequence(void)
                     bolts[i] = 396;
                     break;
                 }
-        if (!locked && sub == 13 && (notes[shotRow] & next))
-            spcEffect(6, 6, 0x98);
+
     }
 }
 
@@ -555,7 +569,7 @@ static void showFilm(u8 *data, u16 bytes)
         else if (frame == 15)
             setBrightness(15);
         advanceClock();
-        soundtrack();
+        soundtrack(1);
         if (!frameInBeat)
         {
             if (room == 6)
@@ -579,7 +593,7 @@ static void enterRoom(u16 next)
     bgSetMapPtr(0, 0x3000, SC_64x32);
     bgSetMapPtr(1, 0x5000, SC_32x32);
     bgSetScroll(0, 0, 0);
-    camera = tick = paused = walking = bar = partIndex = 0;
+    camera = tick = paused = walking = panelFlash = partIndex = 0;
     spawn(SPAWN_X);
     if (next == 1)
     {
@@ -913,7 +927,15 @@ static void drawRoom(void)
             part(304+i*4, nearDeck+i*16, room == 1 ? 176 : 160, 8);
     }
     if (!locked && puzzle && configured)
-        monitor();
+    {
+        if (localScore())
+            monitor();
+        else
+        {
+            for (i = 160; i < 176; i += 4) oamSetVisible(i, OBJ_HIDE);
+            oamSetVisible(268, OBJ_HIDE);
+        }
+    }
     if (locked)
         panel();
     oamSetVisible(0, OBJ_SHOW);
@@ -994,7 +1016,6 @@ static void advanceMachines(void)
     if (++tick == CYCLE)
     {
         tick = 0;
-        bar = (bar + 1) & 3;
     }
     leadTick = wrapBeat(tick + lead);
     otherTick = wrapBeat(tick + phase);
@@ -1003,9 +1024,9 @@ static void advanceMachines(void)
         sequence();
     else
     {
-        if (first)
+        if (first && (!second || x < (first+second)/2))
             pressVoice(leadTick, 4);
-        if (second)
+        if (second && (!first || x >= (first+second)/2))
             pressVoice(otherTick, 6);
     }
     oldDeckY = deckY;
@@ -1021,14 +1042,14 @@ static void advanceMachines(void)
     else if (tracks)
     {
         deck = pitLeft + 8 + travel(tick);
-        if (!locked) deckVoice(tick, 3, 5);
+        if (!puzzle && (tracks == 1 || x < (deck+farDeck)/2)) deckVoice(tick, 3, 5);
         if (support == RIDING)
             x += deck - previous;
     }
     if (tracks == 2)
     {
         farDeck = pitRight - deckWidth - 8 - travel(farTick);
-        if (!puzzle)
+        if (!puzzle && x >= (deck+farDeck)/2)
             deckVoice(farTick, 6, 11);
         if (support == FAR_RIDE)
             x += farDeck - previousFar;
@@ -1036,22 +1057,8 @@ static void advanceMachines(void)
     if (room == 1 && x >= 330 && x <= 408 && (tick == 0 || tick == BEAT || tick == 2*BEAT ||
         tick == 3*BEAT || tick == 4*BEAT || tick == 5*BEAT))
         spcEffect(5, 1, 0x78);
-    if (!locked && (sub == 13 || sub == 3) && (plate() || twin() || room == 10 || room == 24))
-    {
-        u8 cue = sub == 13 ? 1 : 2;
-        if (fieldState(plate() ? 0 : 1) == cue || (twin() && fieldState(0) == cue))
-            spcEffect(plate() ? 6 : 8, sub == 13 ? 8 : 6, 0x98);
-    }
-    soundtrack();
     if (puzzle)
-        return;
-    // Leave the downbeats free for the machines.
-    if (tick == 6 || tick == 84)
-        spcEffect(bar == 3 ? 6 : (room <= 2 ? 4 : 3), 9, 0x68);
-    if (tick == 39 || tick == 117)
-        spcEffect(tick == 39 ? 4 : (bar & 1 ? 5 : 6), 2, 0x78);
-    if (tick == 19 || tick == 97)
-        spcEffect(4, 1, 0x48);
+        soundtrack(0);
 }
 
 static void beatLights(u16 time, u8 entry, u16 color)
@@ -1252,7 +1259,7 @@ int main(void)
                     downbeat();
                 }
                 advanceClock();
-                soundtrack();
+                soundtrack(1);
                 listen();
             }
             if (!room)
@@ -1326,6 +1333,7 @@ int main(void)
             locked = 1;
             playing = 0;
             rewindScore();
+            panelFlash = 0;
             layoutPanel();
             drawRoom();
             continue;

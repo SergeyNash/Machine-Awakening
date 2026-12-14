@@ -1,5 +1,6 @@
 // Run from the repository root with Snes9x libretro and a fresh SRAM.
 // cc -I/path/to/libretro tests/sync.c /path/to/snes9x_libretro.so -o /tmp/sync
+// /tmp/sync && /tmp/sync 0101
 #include "libretro.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,7 +16,7 @@ static bool env(unsigned cmd,void *arg){
     }
     return false;
 }
-static int cursor, impact;
+static int cursor, impact, flash;
 static void video(const void *p, unsigned w, unsigned h, size_t pitch){
     if (!p || frames < 421) return;
     assert(fmt == RETRO_PIXEL_FORMAT_RGB565 && w == 256 && h == 224);
@@ -24,6 +25,8 @@ static void video(const void *p, unsigned w, unsigned h, size_t pitch){
     cursor = -1;
     for (int i=0; i<4; i++)
         if (stripe[42+i*24] == 0xfca3) cursor=i;
+    const uint16_t *cells = (const uint16_t *)((const char *)p + 86*pitch);
+    flash = cursor >= 0 && cells[42+24*cursor] == 0xf7ba;
     impact = plate[189] == 0xfca3;
 }
 static void poll(void){}
@@ -37,7 +40,8 @@ static int16_t pad(unsigned port,unsigned device,unsigned index,unsigned id){
     return !port && device==1 && id<16 && (keys & (1<<id));
 }
 
-int main(void){
+int main(int argc, char **argv){
+    int inverted = argc > 1 && !strcmp(argv[1],"0101");
     setbuf(stdout,NULL);
 
     static char data[524288];
@@ -59,23 +63,29 @@ int main(void){
 
     int previous=0;
     for(frames=0;frames<1060;frames++){
-        keys=(frames==180||frames==210)?8:(frames==260||frames==765)?2:
-            (frames==310||frames==370)?1:(frames==340||frames==355)?128:frames==420?512:0;
+        keys=(frames==180||frames==210)?8:(frames==260||frames==755)?2:
+            (frames==310||frames==370)?1:(frames==340||frames==355||(inverted && frames==280))?128:frames==420?512:0;
         peak=0;
         retro_run();
         // A fresh start, skip prologue, edit 1010, preview, then commit.
         if (frames>=300 && frames<421)
             assert((peak>300 && previous<=300) == (frames==311 || frames==371));
-        previous=peak;
         if (frames>=421) {
-            int elapsed = frames - (frames<766 ? 421 : 766);
-            if (frames<766) assert(cursor == (elapsed/26)%4);
-            if (!(elapsed%52)) assert(impact && peak>300);
-            if (elapsed%52==51) assert(!impact);
-            if (frames<766 && elapsed%52==26) assert(peak<300);
+            int preview = frames<756;
+            int elapsed = frames - (preview ? 421 : 756);
+            int step = (elapsed/26)%4;
+            int hit = (step&1) == inverted;
+            if (preview) {
+                assert(cursor == step);
+                assert(flash == (hit && elapsed%26<6));
+            }
+            if (!hit) assert(peak<300);
+            if (hit && elapsed%26==0) assert(impact && peak>300 && previous<=300);
+            if (!hit && elapsed%26==25) assert(!impact);
         }
+        previous=peak;
     }
-    puts("PASS: 1010 preview and playback");
+    puts(inverted ? "PASS: 0101" : "PASS: 1010");
     retro_unload_game();
     retro_deinit();
 }

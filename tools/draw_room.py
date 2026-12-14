@@ -170,8 +170,9 @@ def robot_tiles():
           '1282222822822221','1111111111111111','0033444444443300',
           '0001222222221000']+['0'*16]*6
     sprites += (beam,aim*2,warning,lift)
-    # Reserve 58-59 and mirror the four frames of the return conveyor.
-    sprites += (lift,lift)
+    # Slots 58 and 59 flash only sounding cells at the playhead.
+    for slot in (13, 40):
+        sprites += ([line.replace('7','5').replace('3','7') for line in sprites[slot]],)
     sprites += tuple([line[::-1] for line in frame] for frame in sprites[48:52])
     for slot, sprite in enumerate(sprites):
         for y in (0, 8):
