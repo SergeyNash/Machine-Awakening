@@ -5,14 +5,24 @@ endif
 export ROMNAME := machine-awakening
 ROMTITLE := MACHINE AWAKENING
 
+AUDIOFILES := build/pulse.it
+export SOUNDBANK := build/soundbank
+SMCONVFLAGS = -s -o $(SOUNDBANK) -V -b 6
+ROMBANKS := 16
+ROMSIZE := 09
+
 include $(PVSNESLIB_HOME)/devkitsnes/snes_rules
 
 .PHONY: all clean
 all: $(ROMNAME).sfc
 
+src/main.ps: build/art.inc
 src/room_art.obj: build/art.inc
-build/art.inc: tools/draw_room.py
-	python3 $< $@
+build/art.inc: tools/draw_room.py tools/level.py
+	python3 -B $< $@
 
-clean: cleanBuildRes cleanRom
-	rm -f build/art.inc
+build/pulse.it: tools/sound.py
+	python3 -B $<
+
+clean: cleanBuildRes cleanRom cleanAudio
+	rm -f build/art.inc build/pulse.it build/maps.inc build/level.h build/map*.bin build/hud*.bin

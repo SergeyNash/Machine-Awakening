@@ -1,5 +1,6 @@
 """Draw the calibration bay and encode its graphics as SNES assets."""
 
+import level
 import struct
 import sys
 from pathlib import Path
@@ -40,7 +41,7 @@ def palette(colors):
 
 
 def background_tiles():
-    return b"".join(tile(rows) for rows in [
+    graphics = b"".join(tile(rows) for rows in [
         ["11111111"] * 8,
         ["33333331", "32222221", "32222221", "32222221",
          "32222221", "32222221", "32226221", "11111111"],
@@ -67,64 +68,13 @@ def background_tiles():
          "71188117", "71188117", "71111117", "77777777"],
         ["11111111", "16611111", "11661111", "11166111",
          "11166111", "11661111", "16611111", "11111111"],
-    ]) + b"".join(tile(["00000000"] + ["0" + row.replace("#", "f") + "00"
-                   for row in glyph] + ["00000000", "00000000"]) for glyph in [
-        ["0####", "#0000", "#0000", "#0000", "0####"],
-        ["#0000", "#0000", "#0000", "#0000", "#####"],
-        ["#####", "#0000", "####0", "#0000", "#####"],
-        ["0###0", "#000#", "#####", "#000#", "#000#"],
-        ["####0", "#000#", "####0", "#00#0", "#000#"],
-    ])
+    ]) + level.lettering(tile) + tile(["77777777"] + ["7bbbbbb7"]*6 + ["77777777"])
 
 
-def room_map():
-    cells = [[WALL] * 32 for _ in range(32)]
-    for y in range(1, 24):
-        row = cells[y]
-        for x in range(1, 31):
-            row[x] = PANEL
-        row[0] = row[-1] = COLUMN
-        for x in (4, 11, 19, 26):
-            row[x] = COLUMN
-        if y in (4, 5, 12, 17):
-            row[1:31] = [PIPE] * 30
-    for y in range(6, 24):
-        cells[y][10:22] = [COLUMN] + [WALL] * 10 + [COLUMN]
-    for y in range(6, 14):
-        cells[y][13:19] = [GRATE] * 6
-        cells[y][15:17] = [12, 13]
-    cells[5][12:20] = [RIM] * 8
-    for y in (14, 15, 22):
-        for x in (11, 12, 19, 20):
-            cells[y][x] = 10
-    cells[21][5:10] = [GRATE] * 5
-    cells[21][25:28] = [15] * 3
-    cells[24] = [FLOOR] * 32
-    cells[25] = [RIM] * 32
-    cells[25][13:19] = [STRIPES] * 6
-    cells[26] = cells[27] = [GRATE] * 32
-    # The second 32-column page starts at world x=256.
-    bay = [[WALL] * 32 for _ in range(32)]
-    for y in range(1, 24):
-        bay[y] = [PANEL] * 32
-        for x in (0, 6, 14, 20, 31):
-            bay[y][x] = COLUMN
-        if y in (4, 5, 12):
-            bay[y] = [PIPE] * 32
-    for y in range(16, 28):
-        bay[y][1:20] = [WALL] * 19
-    for y in range(24, 28):
-        bay[y][0] = bay[y][20] = STRIPES
-        bay[y][21:] = [FLOOR if y == 24 else GRATE] * 11
-    for y in range(15, 24):
-        bay[y][25:31] = [COLUMN] + [DOOR] * 4 + [COLUMN]
-    bay[14][25:31] = [RIM] * 6
-    bay[13][27:29] = [LIGHT, LIGHT]
-    bay[18][22] = 14
-    bay[21][22] = LIGHT
-    bay[22][22] = bay[23][22] = COLUMN
-    bay[9][25:30] = range(16, 21)
-    return struct.pack("<2048H", *(index for row in cells + bay for index in row))
+    graphics += bytes(32)
+    graphics += tile(["22222222", "11111111", "111c1111", "11111111"] * 2)
+    graphics += tile(["11123111", "11132111", "11123111", "11132111"] * 2)
+    return graphics
 
 
 def robot_tiles():
@@ -142,8 +92,12 @@ def robot_tiles():
     platform = ["7777777777777777", "5555555555555555", "3333333333333333",
                 "1221221221221221", "1111111111111111", "2222222222222222",
                 "1777111111117771", "1111111111111111"] + ["0" * 16] * 8
+    stride = pixels[:13] + ["...123111321....", "..122211112221..", "..1111....1111.."]
+    leap = pixels[:12] + ["...1221111221...", "..12221..12221..", "..11111..11111..", "0000000000000000"]
+    stride = [row.replace(".", "0") for row in stride]
+    leap = [row.replace(".", "0") for row in leap]
     graphics = bytearray(32 * 32)
-    for slot, sprite in enumerate((pixels, head, shaft, sparks, platform)):
+    for slot, sprite in enumerate((pixels, head, shaft, sparks, platform, stride, leap)):
         for y in (0, 8):
             for x in (0, 8):
                 index = slot * 2 + (y // 8) * 16 + (x // 8)
@@ -163,10 +117,11 @@ def emit(label, data):
 def main():
     output = Path(sys.argv[1])
     output.parent.mkdir(parents=True, exist_ok=True)
+    level.generate()
     sections = [
         ("room_tiles", background_tiles()),
         ("room_palette", palette(ROOM_PALETTE)),
-        ("room_map", room_map()),
+
         ("robot_tiles", robot_tiles()),
         ("robot_palette", palette(ROBOT_PALETTE)),
     ]
