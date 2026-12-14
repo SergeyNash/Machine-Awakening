@@ -109,6 +109,7 @@ static u16 spriteSlot(u16 slot)
 // Each level owns eight instrument lanes. A four-step loop is repeated
 // twice in its byte. Only Y writes the player's draft into the mix.
 static u8 mix[32], bank, pulse, frameInBeat, layers, finished;
+static u8 programmed;
 static u8 voice[8] = {0, 5, 10, 11, 12, 9, 2, 1};
 static u8 pan[8] = {8, 5, 9, 11, 6, 9, 8, 10};
 static u8 riff[16] = {4,4,6,4, 4,8,6,4, 3,3,6,3, 4,6,3,6};
@@ -321,6 +322,7 @@ static void editScore(u16 keys)
             spcEffect(2, 3, 0xb8);
             return;
         }
+    programmed |= bit[partIndex];
     recordSection();
     downbeat();
     configured = 1;
@@ -355,6 +357,14 @@ static void sequence(void)
     now = bit[beat];
     next = bit[(beat+1) & (steps-1)];
     prev = bit[(beat+steps-1) & (steps-1)];
+    if (!configured && !locked)
+    {
+        // Until powered, the actual mechanisms stop the player.
+        leadTick = otherTick = IMPACT + 12;
+        deckOn = 0;
+        doorOpen = room != 9;
+        return;
+    }
     if (first)
     {
         leadTick = stroke(0, now, next, prev);
@@ -406,10 +416,13 @@ static void spawn(s16 start)
     grace = buffer = facingLeft = recovery = 0;
 }
 
+static s16 travel(u16 time);
+
 static void section(u16 next, u16 index)
 {
     u16 id;
-    for (id = 4; id <= 300; id += 4)
+    u8 j, instrumentId;
+    for (id = 4; id <= 308; id += 4)
         oamSetVisible(id, OBJ_HIDE);
     room = next;
     partIndex = index;
@@ -430,13 +443,36 @@ static void section(u16 next, u16 index)
     rewindScore();
     hatches = room == 8 || room == 11;
     volley = room == 9 || room == 11 || room == 12;
-    powered = index != 2;
+    powered = index != 2 || finished;
+    // The mix already contains every accepted pattern. Rehydrate the
+    // local editor on re-entry without restarting the musical clock.
+    if (programmed & bit[index])
+    {
+        configured = 1;
+        for (j = 0; j < rows; j++)
+        {
+            instrumentId = route[room*3+j];
+            layers |= bit[instrumentId];
+            notes[j] = mix[bank+instrumentId] & (steps == 4 ? 15 : 255);
+        }
+        beat = pulse & (steps-1);
+        sub = frameInBeat;
+    }
     deck = pitLeft + 8;
     farDeck = pitRight - deckWidth - 8;
     leadTick = wrapBeat(tick + lead);
     otherTick = wrapBeat(tick + phase);
     farTick = wrapBeat(tick + delay);
-
+    if (puzzle && !configured)
+    {
+        leadTick = otherTick = IMPACT + 12;
+        deckOn = 0;
+        doorOpen = room != 9;
+    }
+    if (tracks)
+        deck += travel(tick);
+    if (tracks == 2)
+        farDeck -= travel(farTick);
 }
 
 static void enterRoom(u16 next)
@@ -456,7 +492,7 @@ static void enterRoom(u16 next)
             mix[j] = 0;
     }
     bank = next == 4 ? 8 : (next == 7 ? 16 : (next >= 10 ? 24 : 0));
-    finished = 0;
+    finished = programmed = 0;
     downbeat();
     if (next && next < COMPLETE)
     {
@@ -471,7 +507,7 @@ static void enterRoom(u16 next)
     else
     {
         u16 id;
-        for (id = 0; id <= 300; id += 4)
+        for (id = 0; id <= 308; id += 4)
             oamSetVisible(id, OBJ_HIDE);
         bgSetDisable(2);
         room = next;
@@ -601,26 +637,41 @@ static void drawRoom(void)
 {
     s16 i;
     u16 pose = 0;
-    camera = x - 96;
-    if (!partIndex && camera < 0)
-        camera = 0;
-    if (partIndex == 2 && camera > 256)
-        camera = 256;
-    if (puzzle && (locked || !configured))
-        camera = 0;
-    // Keep the editor pinned while auditioning a distant track.
-    if (locked && playing)
+    s16 target = x - (room <= 3 ? 104 : (room <= 6 ? 96 : 112));
+    // Clamp only at the two ends of the full 1536-pixel level.
+    if (!partIndex && target < 0)
+        target = 0;
+    if (partIndex == 2 && target > 256)
+        target = 256;
+    if (locked)
     {
-        if (room == CONDUCTOR)
-            camera = 128;
-        else if (room == 9)
-            camera = lane ? 256 : 184;
-        else if (lane == 2)
-            camera = 184;
-        else if (lane && hatches)
-            camera = 136;
-        else if (lane && second)
-            camera = second - 192;
+        target = 0;
+        if (playing)
+        {
+            if (room == CONDUCTOR)
+                target = 128;
+            else if (room == 9)
+                target = lane ? 256 : 184;
+            else if (lane == 2)
+                target = 184;
+            else if (lane && hatches)
+                target = 136;
+            else if (lane && second)
+                target = second - 192;
+        }
+    }
+    if (target > camera + 5)
+        camera += 5;
+    else if (target < camera - 5)
+        camera -= 5;
+    else
+        camera = target;
+    // When approaching a bay, its moving deck is visible before entry.
+    if (room == 1 || room == 5)
+    {
+        s16 nearDeck = 512 + (room == 1 ? 104 : 88) + travel(tick);
+        for (i = 0; i < 2; i++)
+            part(304+i*4, nearDeck+i*16, room == 1 ? 176 : 160, 8);
     }
     if (!locked && puzzle && configured)
         monitor();
@@ -802,9 +853,7 @@ static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
         facingLeft = 0;
         x += 2;
     }
-    if (puzzle && !configured && x > 56)
-        x = 56;
-    if (x < 0)
+    if (!partIndex && x < 0)
         x = 0;
     if (room == 9 && !doorOpen && x > 448)
         x = 448;
@@ -954,13 +1003,16 @@ int main(void)
             }
             pressed = 0;
         }
-        else if (puzzle && ((pressed & KEY_SELECT) || ((pressed & KEY_Y) && x <= 56 && support == GROUND && !recovery)))
+        else if (puzzle && ((configured && (pressed & KEY_SELECT)) || ((pressed & KEY_Y) && x <= 56 && support == GROUND && !recovery)))
         {
             u16 id;
-            for (id = 4; id <= 300; id += 4)
+            for (id = 4; id <= 308; id += 4)
                 oamSetVisible(id, OBJ_HIDE);
             if (pressed & KEY_SELECT)
+            {
                 spawn(SPAWN_X);
+                camera = 0;
+            }
             for (id = 0; id < 3; id++)
                 edited[id] = notes[id];
             col = lane = 0;
@@ -979,12 +1031,13 @@ int main(void)
             if (--recovery == 0)
             {
                 spawn(SPAWN_X);
+                camera = 0;
             }
         }
         else
             moveRobot(padsCurrent(0), pressed, oldX, topA, topB);
 
-        if (!powered && (pressed & KEY_Y) && support == GROUND && x >= 414 && x <= 448)
+        if (!powered && (!puzzle || configured) && (pressed & KEY_Y) && support == GROUND && x >= 414 && x <= 448)
         {
             finished = 1;
             nodes++;
@@ -994,9 +1047,14 @@ int main(void)
         if (partIndex < 2 && x >= 512)
         {
             x -= 512;
+            camera -= 512;
             section(room + 1, partIndex + 1);
-            if (puzzle)
-                spawn(SPAWN_X);
+        }
+        else if (partIndex && x < 0)
+        {
+            x += 512;
+            camera += 512;
+            section(room - 1, partIndex - 1);
         }
         if (partIndex == 2 && powered && doorOpen && x >= DOOR_X + 8 && support == GROUND)
         {

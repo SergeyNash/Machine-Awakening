@@ -191,7 +191,7 @@ def screen(end):
         write(cells, 10, 15, '1  2  3  4')
 
     if not end:
-        write(cells, 10, 11, 'PULSE  V1-6', 1)
+        write(cells, 10, 11, 'PULSE V1-6-1', 1)
     return cells
 
 
