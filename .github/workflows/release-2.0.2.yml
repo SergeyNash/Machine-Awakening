@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.0.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.0.2.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '49444ed99a71f91487f973fe9d28be044dfd58d8' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.0.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 49444ed99a71f91487f973fe9d28be044dfd58d8
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.0.2.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "0d454897c1431371c6f6b5356e3dfece3cc404fee0601c64282015dbc5dbc437  $rom" | sha256sum --check
+          clip=sync-v2.0.2.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "c1e89d00dfa2d83e9d303f3f6496905bb782fde10af73ea4099e825c79658bb4  $clip" | sha256sum --check
+          gh release create v2.0.2 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.0.2" --notes "SNES · На маршруте звучит текущий механизм. Вспышки на ударах. Проверены 1010 и 0101. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
