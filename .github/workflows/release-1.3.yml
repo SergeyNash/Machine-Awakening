@@ -1,0 +1,23 @@
+name: Publish Machine Awakening Beat Lab 1.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.3.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '7a2265aac73c35eb59821fd3eafb0218290725a6' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v1.3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 7a2265aac73c35eb59821fd3eafb0218290725a6
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v1.3.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "37b705819cf94a39c2999c27459396ab72d64638274a84cf798f9ad23d77c3c8  $rom" | sha256sum --check
+          gh release create v1.3 "$rom" --target "$SOURCE" --title "Machine Awakening 1.3" --notes "SNES · Beat Lab · 8 секвенсоров · 4 уровня. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
