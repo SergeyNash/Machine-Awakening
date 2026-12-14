@@ -76,6 +76,9 @@ def background_tiles():
     graphics += tile(["11123111", "11132111", "11123111", "11132111"] * 2)
     for color in ("1", "2"):
         graphics += tile(["00000000"] + ["0"+color*6+"0"]*4 + ["00000000"]*3)
+    graphics += tile(["77777777", "79999997", "79111197", "79111197",
+                      "79111197", "79111197", "79999997", "77777777"])
+    graphics += tile(["00000000"] + ["03333330"]*4 + ["00000000"]*3)
     return graphics
 
 
@@ -98,12 +101,23 @@ def robot_tiles():
     leap = pixels[:12] + ["...1221111221...", "..12221..12221..", "..11111..11111..", "0000000000000000"]
     stride = [row.replace(".", "0") for row in stride]
     leap = [row.replace(".", "0") for row in leap]
-    graphics = bytearray(32 * 32)
+    dart = ["0"*16]*4 + [
+        "0000080000000000", "0000880000000008", "0008580000000088",
+        "0085555555555558", "0885555555555558", "0008580000000088",
+        "0000880000000008", "0000080000000000"] + ["0"*16]*4
+    hatch = ["5555555555555555", "7777777777777777", "3333333333333333",
+             "3111111111111113", "3188811881188813", "3111111111111113",
+             "3333333333333333", "1111111111111111"] + ["0"*16]*8
+    warning = [row.replace("7", "a").replace("5","8") for row in hatch]
+    lock = ["1881188118811881" if i%4 < 2 else "8118811881188118" for i in range(16)]
+    graphics = bytearray(64 * 32)
     amber = [row.replace("7", "8") for row in platform]
-    for slot, sprite in enumerate((pixels, head, shaft, sparks, platform, stride, leap, amber)):
+    sprites = (pixels, head, shaft, sparks, platform, stride, leap, amber,
+               dart, hatch, warning, lock)
+    for slot, sprite in enumerate(sprites):
         for y in (0, 8):
             for x in (0, 8):
-                index = slot * 2 + (y // 8) * 16 + (x // 8)
+                index = (slot // 8) * 32 + (slot % 8) * 2 + (y // 8) * 16 + (x // 8)
                 graphics[index * 32:(index + 1) * 32] = tile(
                     [row[x:x + 8] for row in sprite[y:y + 8]]
                 )

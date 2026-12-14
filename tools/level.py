@@ -23,6 +23,12 @@ ROOMS = [
     Room("CONDUCTOR", left=96, right=416, width=32, tracks=2),
     Room("PRESSURE", 0, 392, 184, 352, 24, 48, 1, 104),
     Room("CODA", 0, 400, 80, 400, 16, 32, 2, 26),
+    Room("UNISON", 184, 248, phase=78),
+    Room("HATCHES", phase=26),
+    Room("VOLLEY"),
+    Room("OFFSET", 176, 272, phase=0),
+    Room("CROSSING", phase=78),
+    Room("FINALE", 176, 248, phase=52),
 ]
 FONT = {
     'A':'0e11111f1111','B':'1e111e11111e','C':'0f101010100f','D':'1e111111111e',
@@ -56,7 +62,7 @@ def write(cells, x, y, text, ink=0):
 
 
 def layout(room, number):
-    zone = 1 if number <= 2 else 2 if number <= 4 else 3
+    zone = (number - 1) // 3
     cells = [[0]*64 for _ in range(32)]
     for y in range(5, 24):
         for x in range(64):
@@ -64,10 +70,12 @@ def layout(room, number):
                 cells[y][x] = 6
             elif y in (5, 13, 20):
                 cells[y][x] = 2
-            elif zone == 1:
+            elif zone == 0:
                 cells[y][x] = 1 if y < 10 or y > 16 else 0
-            elif zone == 2:
+            elif zone == 1:
                 cells[y][x] = 5 if x % 8 in (2, 3) else 0
+            elif zone == 2:
+                cells[y][x] = 5 if y % 6 == 0 else (1 if x % 4 == 2 else 0)
             else:
                 cells[y][x] = 12 if x % 8 in (3, 5) else 0
     cells[24] = [3]*64
@@ -89,20 +97,21 @@ def layout(room, number):
         for y in (14, 15, 22):
             cells[y][mid-4] = cells[y][mid+3] = 94 if index else 10
         cells[25][mid-3:mid+3] = [4]*6
-    for y in range(15, 24):
-        cells[y][57:63] = [6] + [8]*4 + [6]
-    cells[14][57:63] = [9]*6
-    if number in (3, 6):
+    if number % 3 == 0:
+        for y in range(15, 24):
+            cells[y][57:63] = [6] + [8]*4 + [6]
+        cells[14][57:63] = [9]*6
         cells[13][59:61] = [7, 7]
-        cells[18][54] = 14
-        cells[21][54] = 7
-        cells[22][54] = cells[23][54] = 6
-        if number == 3:
-            write(cells, 53, 11, 'Y  POWER', 1)
+        switch = 56 if number == 6 else 54
+        cells[18][switch] = 14
+        cells[21][switch] = 7
+        cells[22][switch] = cells[23][switch] = 6
+        write(cells, 55, 9, 'Y POWER', 1)
     else:
         cells[20][54:57] = [15]*3
-    write(cells, 2, 2, ('SERVICE','MACHINE','REACTOR')[zone-1], 1)
-    write(cells, 11, 2, f'{number:02}/06  {room.name}')
+        cells[24][59:61] = [9, 9]
+    write(cells, 1, 2, f'L{zone+1} {("SERVICE","REACTOR","FOUNDRY","OVERDRIVE")[zone]}', 1)
+    write(cells, 15, 2, f'{(number-1)%3+1}/3 {room.name}')
     if room.right - room.left > 64:
         for col in range(room.left//8, room.right//8):
             cells[26][col] = 96
@@ -130,13 +139,31 @@ def layout(room, number):
                 cells[13][4+i] = 99 | ((i+1)<<10)
         for col in range(room.left//8+1, room.right//8-1):
             cells[23][col] = 96
-    if number == 6:
-        cells[18][54] = cells[21][54] = 0
-        cells[22][54] = cells[23][54] = 0
-        cells[18][56] = 14
-        cells[21][56] = 7
-        cells[22][56] = cells[23][56] = 6
-        write(cells, 55, 9, 'Y POWER', 1)
+    if number in (7, 8, 10, 12):
+        label = {7: "Y MATCH", 8: "Y THREE APART", 10: "X Y OPPOSITE", 12: "X Y MATCH BEAT 1"}
+        write(cells, 2, 7, label[number], 1)
+        for i in range(6):
+            cells[10][4+i] = 98 | ((i+1)<<10)
+            cells[11][4+i] = 99 | ((i+1)<<10)
+        cells[20][7] = 7
+        cells[21][7] = cells[22][7] = cells[23][7] = 6
+        if number == 12:
+            write(cells, 3, 9, "1")
+            for i in range(6):
+                cells[9][4+i] = 101 | ((i+1)<<10)
+    if number in (8, 11):
+        for start in (18, 36):
+            for y in range(24, 28):
+                cells[y][start:start+12] = [0]*12
+            cells[25][start-1] = cells[25][start+12] = 4
+        if number == 11:
+            write(cells, 3, 10, 'WATCH THE FLASH', 1)
+    if number in (9, 11, 12):
+        write(cells, 39, 12, 'B JUMP', 1)
+        if number == 9:
+            write(cells, 3, 9, 'JUMP THE DARTS', 1)
+        cells[21][50] = 100 | (7<<10)
+        cells[22][50] = 100 | (7<<10)
     return cells
 
 
@@ -152,12 +179,12 @@ def screen(end):
     for x in (7, 23):
         for y in range(12, 17):
             cells[y][x] = 97
-    lines = (['SYSTEM ONLINE', 'NODES 2/2', 'START TO REPLAY'] if end
+    lines = (['SYSTEM ONLINE', 'NODES 4/4', 'START TO REPLAY'] if end
              else ['MACHINE AWAKENING', 'B JUMP  Y LINK', 'PRESS START'])
     for y, line in zip((9, 14, 19), lines):
         write(cells, (32-len(line))//2, y, line, int(y != 14))
     if not end:
-        write(cells, 10, 11, 'PULSE  V1-1', 1)
+        write(cells, 10, 11, 'PULSE  V1-2', 1)
     return cells
 
 
@@ -175,8 +202,13 @@ def generate():
         asm.append(f'.section "map{i}" superfree\nmap{i}:\n.incbin "build/map{i}.bin"\nhud{i}:\n.incbin "build/hud{i}.bin"\n.ends')
         header.append(f"extern u8 map{i}, hud{i};")
     header += ['static void loadMap(u16 room)', '{', '    switch (room)', '    {']
-    for i in range(len(maps)):
-        header.append(f'    case {i}: bgInitMapSet(0, &map{i}, 4096, SC_64x32, 0x6000); bgInitMapSet(1, &hud{i}, 2048, SC_32x32, 0x5000); break;')
+    for i in [0, 1, 4, 7, 10, len(maps)-1]:
+        header.append(f"    case {i}:")
+        count = 1 if i in (0, len(maps)-1) else 3
+        for part in range(count):
+            header.append(f"        dmaCopyVram(&map{i+part}, {0x3000 + part*2048:#x}, 4096);")
+            header.append(f"        dmaCopyVram(&hud{i+part}, {0x5000 + part*1024:#x}, 2048);")
+        header.append("        break;")
     header += ['    }', '}', 'static void geometry(u16 room)', '{', '    switch (room)', '    {']
     for i, r in enumerate(ROOMS, 1):
         header.append(f'    case {i}: configure({", ".join(map(str, r[1:]))}); break;')

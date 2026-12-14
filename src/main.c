@@ -6,16 +6,13 @@ extern u8 robot_tiles, robot_tiles_end, robot_palette;
 
 #define ROBOT_WIDTH 16
 #define ROBOT_HEIGHT 16
-#define ROOM_LEFT 8
 #define SUBPIXELS 8
 #define FLOOR_Y ((192 - ROBOT_HEIGHT) * SUBPIXELS)
 #define INDICATOR_COLOR 8
 
 #define SPAWN_X 24
-#define FIRST_NODE 3
 #define CONDUCTOR 4
-#define SECOND_NODE 6
-#define COMPLETE 7
+#define COMPLETE 13
 #define BEAT 26
 #define CYCLE (6 * BEAT)
 #define IMPACT (3 * BEAT)
@@ -74,6 +71,15 @@ static void configure(s16 a, s16 b, s16 left, s16 right, s16 height, s16 width,
 
 static u8 support, grace, buffer, recovery, facingLeft, paused, powered;
 
+static u16 partIndex, lead, leadTick;
+static s16 dartX;
+static u8 locked, puzzle, hatches, volley;
+
+static u16 wrapBeat(u16 t)
+{
+    return t >= CYCLE ? t - CYCLE : t;
+}
+
 static void spawn(s16 start)
 {
     x = start;
@@ -83,51 +89,87 @@ static void spawn(s16 start)
     grace = buffer = facingLeft = recovery = 0;
 }
 
-static void enterRoom(u16 next)
+static void section(u16 next, u16 index)
 {
     u16 id;
-    setScreenOff();
-    for (id = 0; id <= 80; id += 4)
+    for (id = 4; id <= 152; id += 4)
         oamSetVisible(id, OBJ_HIDE);
     room = next;
-    loadMap(room);
+    partIndex = index;
+    geometry(room);
+    delay = room == CONDUCTOR ? 2 * BEAT : 0;
+    lead = room == 12 ? 4 * BEAT : 0;
+    puzzle = room == 7 || room == 8 || room == 10 || room == 12;
+    locked = puzzle;
+    hatches = room == 8 || room == 11;
+    volley = room == 9 || room == 11 || room == 12;
+    powered = index != 2;
+    deck = pitLeft + 8;
+    farDeck = pitRight - deckWidth - 8;
+    leadTick = wrapBeat(tick + lead);
+    otherTick = wrapBeat(tick + phase);
+    farTick = wrapBeat(tick + delay);
+    dartX = -160;
+}
+
+static void enterRoom(u16 next)
+{
+    setScreenOff();
+    loadMap(next);
+    bgSetMapPtr(0, 0x3000, SC_64x32);
+    bgSetMapPtr(1, 0x5000, SC_32x32);
     bgSetScroll(0, 0, 0);
-    camera = tick = paused = walking = bar = 0;
+    camera = tick = paused = walking = bar = partIndex = 0;
     spawn(SPAWN_X);
-    if (room == 1)
+    if (next == 1)
         nodes = 0;
-    if (room == FIRST_NODE + 1)
-        nodes &= 1;
-    if (room && room < COMPLETE)
+    if (next && next < COMPLETE)
     {
-        geometry(room);
-        delay = room == CONDUCTOR ? 2 * BEAT : 0;
-        farTick = delay;
-        deck = pitLeft + 8;
-        farDeck = pitRight - deckWidth - 8;
-        powered = room != FIRST_NODE && room != SECOND_NODE;
-        otherTick = phase;
+        section(next, 0);
         oamSet(0, x, y / SUBPIXELS, 3, 0, 0, 0, 0);
         oamSetEx(0, OBJ_SMALL, OBJ_SHOW);
     }
-    if (room <= 2)
+    else
+    {
+        u16 id;
+        for (id = 0; id <= 152; id += 4)
+            oamSetVisible(id, OBJ_HIDE);
+        room = next;
+        tracks = puzzle = 0;
+    }
+    if (room <= 3)
     {
         setPaletteColor(2, RGB5(4, 7, 11));
         setPaletteColor(4, RGB5(8, 12, 16));
     }
-    else if (room <= CONDUCTOR)
+    else if (room <= 6)
     {
         setPaletteColor(2, RGB5(2, 8, 9));
         setPaletteColor(4, RGB5(5, 15, 14));
+    }
+    else if (room <= 9)
+    {
+        setPaletteColor(2, RGB5(10, 6, 3));
+        setPaletteColor(4, RGB5(19, 11, 6));
     }
     else
     {
         setPaletteColor(2, RGB5(8, 3, 8));
         setPaletteColor(4, RGB5(17, 7, 9));
     }
-    setPaletteColor(14, (powered ? RGB5(1,2,4) : RGB5(10,15,19)));
-    setPaletteColor(INDICATOR_COLOR, RGB5(29, 13, 3));
+    setPaletteColor(14, RGB5(10,15,19));
+    setPaletteColor(INDICATOR_COLOR, RGB5(29,13,3));
     setScreenOn();
+}
+
+// The SNES sees two adjacent 256-pixel pages at a time. Slide the
+// map base by one page as the camera moves across the six pages.
+static void scrollLevel(void)
+{
+    u16 world = partIndex * 512 + camera;
+    bgSetMapPtr(0, 0x3000 + (world >> 8) * 1024, SC_64x32);
+    bgSetScroll(0, world & 255, 0);
+    bgSetMapPtr(1, 0x5000 + partIndex * 1024, SC_32x32);
 }
 
 // Hide off-screen sprites before their nine-bit hardware coordinates wrap.
@@ -158,17 +200,44 @@ static void drawPress(u16 base, s16 center, u16 time)
     }
 }
 
+static void hatch(u16 base, s16 left, u16 time)
+{
+    u16 i;
+    for (i = 0; i < 6; i++)
+    {
+        if (time < IMPACT)
+            part(base + i * 4, left + i * 16, 192, time < 2 * BEAT ? 34 : 36);
+        else
+            oamSetVisible(base + i * 4, OBJ_HIDE);
+    }
+}
+
+static void drawTraps(void)
+{
+    u16 i;
+    if (hatches)
+    {
+        hatch(84, 144, leadTick);
+        hatch(108, 288, otherTick);
+    }
+    if (volley)
+        part(132, dartX, 176, 32);
+    if (locked)
+        for (i = 0; i < 5; i++)
+            part(136 + i * 4, 112, 176 - i * 16, 38);
+}
+
 static void drawRoom(void)
 {
     s16 i;
     u16 pose = 0;
     camera = x - 96;
-    if (camera < 0)
+    if (!partIndex && camera < 0)
         camera = 0;
-    if (camera > 256)
+    if (partIndex == 2 && camera > 256)
         camera = 256;
     if (first)
-        drawPress(4, first, tick);
+        drawPress(4, first, leadTick);
     if (second)
         drawPress(32, second, otherTick);
     if (tracks)
@@ -180,6 +249,7 @@ static void drawRoom(void)
                 part(72 + i / 4, farDeck + i, deckY / SUBPIXELS + 16, 14);
         }
     }
+    drawTraps();
     if (recovery)
         pose = 6;
     else if (!support)
@@ -237,14 +307,29 @@ static void advanceMachines(void)
         tick = 0;
         bar = (bar + 1) & 3;
     }
-    otherTick = tick + phase;
-    if (otherTick >= CYCLE)
-        otherTick -= CYCLE;
-    farTick = tick + delay;
-    if (farTick >= CYCLE)
-        farTick -= CYCLE;
+    leadTick = wrapBeat(tick + lead);
+    otherTick = wrapBeat(tick + phase);
+    farTick = wrapBeat(tick + delay);
+    if (hatches)
+    {
+        if (leadTick == 52 || otherTick == 52)
+            spcEffect(5, 8, 0xc8);
+        if (leadTick == IMPACT || otherTick == IMPACT)
+            spcEffect(3, 5, 0xb8);
+    }
+    if (volley)
+    {
+        u16 shot = tick;
+        if (room == 9 && shot >= IMPACT)
+            shot -= IMPACT;
+        if (shot == 0)
+            spcEffect(7, 6, 0xd8);
+        if (shot == (room == 9 ? 65 : 143))
+            spcEffect(6, 8, 0xe8);
+        dartX = shot < 74 ? 396 - shot * 4 : -160;
+    }
     if (first)
-        pressVoice(tick, 4);
+        pressVoice(leadTick, 4);
     if (second)
         pressVoice(otherTick, 6);
     if (tracks)
@@ -272,22 +357,62 @@ static void advanceMachines(void)
 
 static void beatLights(u16 time, u8 entry, u16 color)
 {
-    u8 i;
-    for (i = 0; i < 6; i++)
+    // Only touch the two changed CGRAM entries during vertical blank.
+    static u8 previous[3];
+    u8 slot = entry - 17;
+    while (time >= BEAT)
     {
-        setPaletteColor(entry, (time < BEAT ? color : RGB5(6, 8, 10)));
-        if (time < BEAT)
-            time = CYCLE;
-        else
-            time -= BEAT;
+        time -= BEAT;
         entry += 16;
     }
+    if (previous[slot] == entry)
+        return;
+    if (previous[slot])
+        setPaletteColor(previous[slot], RGB5(6, 8, 10));
+    setPaletteColor(entry, color);
+    previous[slot] = entry;
 }
 
 static u8 crushed(s16 center, u16 time)
 {
     return center && x + 14 > center - 24 && x + 2 < center + 24 &&
            y / SUBPIXELS + 1 < pressTop(time) + 16;
+}
+
+static void tune(u16 pressed)
+{
+    u16 i;
+    if (!locked || support != GROUND || !(pressed & (KEY_X | KEY_Y)))
+        return;
+    if (pressed & KEY_Y)
+        phase = wrapBeat(phase + BEAT);
+    if (room >= 10 && (pressed & KEY_X))
+        lead = wrapBeat(lead + BEAT);
+    if (room == 7)
+        locked = phase != lead;
+    else if (room == 12)
+        locked = lead != 0 || phase != 0;
+    else
+        locked = phase != wrapBeat(lead + IMPACT);
+    if (!locked)
+    {
+        for (i = 136; i <= 152; i += 4)
+            oamSetVisible(i, OBJ_HIDE);
+    }
+    spcEffect(locked ? 3 : 6, 3, 0xc8);
+}
+
+static u8 solidFloor(void)
+{
+    if (hatches)
+    {
+        if (x + 3 >= 144 && x + 13 <= 240)
+            return leadTick < IMPACT;
+        if (x + 3 >= 288 && x + 13 <= 384)
+            return otherTick < IMPACT;
+        return 1;
+    }
+    return x + 3 < pitLeft || x + 13 > pitRight;
 }
 
 static void moveRobot(u16 held, u16 pressed)
@@ -304,9 +429,11 @@ static void moveRobot(u16 held, u16 pressed)
         facingLeft = 0;
         x += 2;
     }
-    if (x < ROOM_LEFT)
-        x = ROOM_LEFT;
-    if (x > 488)
+    if (x < 0)
+        x = 0;
+    if (locked && x > 96)
+        x = 96;
+    if (partIndex == 2 && x > 488)
         x = 488;
     if (!powered && x > DOOR_X - ROBOT_WIDTH)
         x = DOOR_X - ROBOT_WIDTH;
@@ -340,16 +467,16 @@ static void moveRobot(u16 held, u16 pressed)
             speed = 0;
         }
     }
-    if (previousY <= FLOOR_Y && y >= FLOOR_Y &&
-             (x + 3 < pitLeft || x + 13 > pitRight))
+    if (previousY <= FLOOR_Y && y >= FLOOR_Y && solidFloor())
     {
         support = GROUND;
         y = FLOOR_Y;
         speed = 0;
     }
-    if (y > FLOOR_Y && (x + 3 < pitLeft || x + 13 > pitRight))
+    if (!hatches && y > FLOOR_Y && (x + 3 < pitLeft || x + 13 > pitRight))
         x = x < (pitLeft + pitRight) / 2 ? pitLeft - 3 : pitRight - 13;
-    if (y >= 214 * SUBPIXELS || crushed(first, tick) || crushed(second, otherTick))
+    if (y >= 214 * SUBPIXELS || crushed(first, leadTick) || crushed(second, otherTick) ||
+        (volley && x + 13 > dartX && x + 3 < dartX + 16 && y > 165 * SUBPIXELS))
     {
         recovery = 24;
         spcEffect(4, 4, 0xb8);
@@ -376,20 +503,36 @@ int main(void)
     bgSetDisable(2);
     oamInitGfxSet(&robot_tiles, &robot_tiles_end - &robot_tiles,
                   &robot_palette, 32, 0, 0x0000, OBJ_SIZE16_L32);
+    for (i = 17; i <= 97; i += 16)
+    {
+        setPaletteColor(i, RGB5(6, 8, 10));
+        setPaletteColor(i+1, RGB5(6, 8, 10));
+        setPaletteColor(i+2, RGB5(6, 8, 10));
+    }
     enterRoom(0);
     while (1)
     {
         spcProcess();
         WaitForVBlank();
-        bgSetScroll(0, camera, 0);
-        color = lamp(tick);
+        if (room && room != COMPLETE)
+        {
+            setPaletteColor(INDICATOR_COLOR, ((puzzle && !locked) || (room == CONDUCTOR && !delay) || (partIndex == 2 && powered)) ? RGB5(9,28,19) : RGB5(29,13,3));
+            if (partIndex == 2 && powered)
+                setPaletteColor(14, RGB5(1,2,4));
+        }
+        scrollLevel();
+        if (volley)
+            setPaletteColor(113, (tick >= 143 || (room == 9 && tick >= 65 && tick < 78)) ? RGB5(31,4,0) : RGB5(24,17,5));
+        if (room == 12)
+            beatLights(tick, 19, RGB5(30, 30, 31));
+        color = lamp(leadTick);
         setPaletteColor(13, color);
         color = lamp(otherTick);
         setPaletteColor(11, color);
-        if (tracks)
-            beatLights(tick, 17, RGB5(4, 31, 26));
-        if (tracks == 2)
-            beatLights(farTick, 18, RGB5(31, 19, 3));
+        if (tracks || puzzle)
+            beatLights(leadTick, 17, RGB5(4, 31, 26));
+        if (tracks == 2 || puzzle)
+            beatLights(puzzle ? otherTick : farTick, 18, RGB5(31, 19, 3));
         pressed = padsDown(0);
         if (!room || room == COMPLETE)
         {
@@ -407,9 +550,9 @@ int main(void)
         if (room == CONDUCTOR && support == GROUND && x < pitLeft && (pressed & KEY_Y))
         {
             delay = delay ? delay - BEAT : CYCLE - BEAT;
-            setPaletteColor(INDICATOR_COLOR, (delay ? RGB5(29,13,3) : RGB5(9,28,19)));
             spcEffect(delay ? 3 : 6, 3, 0xb8);
         }
+        tune(pressed);
         advanceMachines();
         if (recovery)
         {
@@ -423,13 +566,16 @@ int main(void)
 
         if (!powered && (pressed & KEY_Y) && support == GROUND && x >= 414 && x <= 448)
         {
-            nodes |= room == FIRST_NODE ? 1 : 2;
+            nodes++;
             powered = 1;
-            setPaletteColor(INDICATOR_COLOR, RGB5(9, 28, 19));
-            setPaletteColor(14, RGB5(1, 2, 4));
             spcEffect(4, 3, 0xc8);
         }
-        if (powered && x >= DOOR_X + 8 && support == GROUND)
+        if (partIndex < 2 && x >= 512)
+        {
+            x -= 512;
+            section(room + 1, partIndex + 1);
+        }
+        if (partIndex == 2 && powered && x >= DOOR_X + 8 && support == GROUND)
         {
             enterRoom(room + 1);
             continue;
