@@ -8,16 +8,16 @@ from pathlib import Path
 
 ROOM_PALETTE = [
     (1, 2, 4), (3, 5, 8), (4, 7, 11), (6, 9, 13), (8, 12, 16),
-    (11, 16, 20), (17, 22, 24), (3, 4, 6), (29, 13, 3), (10, 4, 2),
-    (24, 17, 5), (18, 8, 2), (3, 14, 14), (7, 28, 17), (10, 15, 19), (1, 2, 4),
+    (11, 16, 20), (23, 28, 31), (3, 4, 6), (29, 13, 3), (10, 4, 2),
+    (31, 21, 4), (18, 8, 2), (6, 30, 24), (7, 28, 17), (10, 15, 19), (1, 2, 4),
 ]
 ROBOT_PALETTE = [
     (0, 0, 0), (3, 5, 8), (6, 12, 16), (11, 20, 23), (20, 27, 28),
     (30, 30, 26), (24, 17, 4), (4, 29, 24), (31, 18, 3), (18, 8, 1), (31, 6, 2),
 ]
 ROBOT = [
-    "................", ".....111111.....", "....14444331....", "...1444333321...",
-    "...1431777121...", "...1431777121...", "...1443333221...", "....13322111....",
+    "................", "....11111111....", "....14444331....", "...1554444321...",
+    "...1431777711...", "...1431777711...", "...1543333321...", "....13322111....",
     "...1134442111...", "..121346421221..", "..121344421221..", "..111322221111..",
     "....12211221....", "....12311321....", "...1222112221...", "...1111111111...",
 ]
@@ -79,6 +79,7 @@ def background_tiles():
     graphics += tile(["77777777", "79999997", "79111197", "79111197",
                       "79111197", "79111197", "79999997", "77777777"])
     graphics += tile(["00000000"] + ["03333330"]*4 + ["00000000"]*3)
+    graphics += b"".join(tile(rows) for rows in level.EXTRA)
     return graphics
 
 
@@ -91,7 +92,7 @@ def robot_tiles():
         head.append("".join("8" if (x + row) % 8 < 4 else "1" for x in range(16)))
     head.extend(["1111111111111111", "4444444444444444",
                  "3333333333333333", "1111111111111111"])
-    shaft = ["1123443223443211"] * 14 + ["1222222222222221", "1333333333333331"]
+    shaft = ["1123454322344321"] * 14 + ["1222222222222221", "1333333333333331"]
     sparks = ["".join("8" if abs(x - 8) == abs(y - 8) else "0"
                       for x in range(16)) for y in range(16)]
     platform = ["7777777777777777", "5555555555555555", "3333333333333333",
@@ -110,7 +111,7 @@ def robot_tiles():
              "3333333333333333", "1111111111111111"] + ["0"*16]*8
     warning = [row.replace("7", "a").replace("5","8") for row in hatch]
     lock = ["1881188118811881" if i%4 < 2 else "8118811881188118" for i in range(16)]
-    graphics = bytearray(128 * 32)
+    graphics = bytearray(256 * 32)
     amber = [row.replace("7", "8") for row in platform]
     sprites = (pixels, head, shaft, sparks, platform, stride, leap, amber,
                dart, hatch, warning, lock)
@@ -123,6 +124,20 @@ def robot_tiles():
         for lane, ink in enumerate("785"):
             mini += ["1"+(ink if mask & (1<<lane) else "2")*14+"1"]*4 + ["1"*16]
         sprites += (mini+["1"*16],)
+    # Tile 102 onward. A pair of digits shares one sprite with the slash.
+    for target in (2,3,4):
+        for value in range(target+1):
+            ink = '7' if value == target else '8'
+            digits = [bytes.fromhex(level.FONT[k]) for k in str(value)+'/'+str(target)]
+            lines = ['0'*16]
+            for y in range(6):
+                lines.append(''.join(''.join(ink if glyph[y] & (16>>x) else '0'
+                             for x in range(5)) for glyph in digits)+'0')
+            sprites += (lines+['0'*16]*9,)
+    for edge, fill in [('3','1'),('5','7'),('8','1'),('8','7')]:
+        line = edge*10+'0'*6
+        sprites += (['0'*16]*2+[line]+[edge+fill*8+edge+'0'*6]*8+[line]+['0'*16]*4,)
+    sprites += (['8'*10+'0'*6]*2+['0'*16]*14,)
     for slot, sprite in enumerate(sprites):
         for y in (0, 8):
             for x in (0, 8):

@@ -17,7 +17,7 @@ class Room(NamedTuple):
 
 
 ROOMS = [
-    Room("SIGNAL", 128, 0, 272, 328),
+    Room("SIGNAL", 192, 0, 272, 328),
     Room("TRANSFER", left=96, right=416, width=32, tracks=2),
     Room("COUNTER", 176, 256, phase=78),
     Room("CONDUCTOR", left=96, right=416, width=32, tracks=2),
@@ -78,6 +78,15 @@ def layout(room, number):
                 cells[y][x] = 5 if y % 6 == 0 else (1 if x % 4 == 2 else 0)
             else:
                 cells[y][x] = 12 if x % 8 in (3, 5) else 0
+    # Recessed vents, riveted panels and strips of light.
+    for c in range(0,64,8):
+        for j in range(1,8):
+            cells[6][c+j] = art(['66666666','55555555','33333333','22222222']+['11111111']*4)
+            cells[12][c+j] = art(['11111111']*3+['33333333','55555555','44444444','33333333','11111111'])
+        for j in range(3,6):
+            cells[8][c+j] = art(['22222222','33333333','11111111','11111111']*2)
+            cells[9][c+j] = cells[8][c+j]
+            cells[13][c+j] = art(['11111111','cccccccc','66666666','cccccccc','44444444','33333333','22222222','11111111'])
     cells[24] = [3]*64
     cells[25] = [9]*64
     cells[26] = cells[27] = [5]*64
@@ -118,9 +127,6 @@ def layout(room, number):
             if col % 5 == 0:
                 for y in range(16, 26):
                     cells[y][col] = 97
-    if number == 1:
-        write(cells, 2, 9, 'GO', 1)
-        write(cells, 23, 10, 'B JUMP')
     if number == 2:
         write(cells, 3, 8, 'SWAP ON THE CHIME', 1)
     if number == 3:
@@ -134,9 +140,7 @@ def layout(room, number):
         for col in range(room.left//8+1, room.right//8-1):
             cells[23][col] = 96
     if number in LANES:
-        write(cells, 1, 7, 'Y EDIT', 1)
-        cells[20][4] = 7
-        cells[21][4] = cells[22][4] = cells[23][4] = 6
+        terminal(cells)
     if number in (8, 11):
         for start in (18, 36):
             for y in range(24, 28):
@@ -170,7 +174,7 @@ def screen(end):
     for y, line in zip((9, 14, 19), lines):
         write(cells, (32-len(line))//2, y, line, int(y != 14))
     if not end:
-        write(cells, 10, 11, 'PULSE  V1-3', 1)
+        write(cells, 10, 11, 'PULSE  V1-4', 1)
     return cells
 
 
@@ -185,27 +189,93 @@ LANES = {
 }
 
 
-def editor(i):
+# The window uses opaque Mode 1 tiles on BG2. Tile 95 stays transparent.
+GLYPHS = dict(FONT)
+GLYPHS.update(dict(zip("АВЕКМНОРСТУХ", [FONT[c] for c in "ABEKMHOPCTYX"])))
+GLYPHS.update({
+    'Б':'1f101e11111e','Г':'1f1010101010','Д':'0e0a0a0a1f11',
+    'И':'111315191111','Й':'0a1113151911','Л':'0f0909090911',
+    'П':'1f1111111111','Ч':'1111110f0101','Ш':'15151515151f',
+    'Ы':'11111d15151d','Ь':'10101e11111e','Я':'0f11110f0911',
+    'З':'1e010601011e','Ж':'15150e0e1515','Ц':'121212121f01',
+    'Щ':'151515151f01','Ю':'1215151d1512','Ё':'0a1f101e101f',
+    'Ф':'040e15150e04','+':'0004041f0404'})
+EXTRA = []
+
+
+def art(rows):
+    if rows not in EXTRA:
+        EXTRA.append(rows)
+    assert len(EXTRA) <= 154
+    return 102 + EXTRA.index(rows)
+
+
+def label(cells, x, y, text, ink='6'):
+    for j, ch in enumerate(text):
+        if ch != ' ':
+            lines = ['11111111']
+            for row in bytes.fromhex(GLYPHS[ch]):
+                lines.append('1'+''.join(ink if row & (16 >> k) else '1' for k in range(5))+'11')
+            cells[y][x+j] = art(lines + ['11111111'])
+
+
+def terminal(cells):
+    label(cells, 2, 14, 'Y ПУЛЬТ', 'a')
+    cells[15][5] = art(['00000000','ccccccc0','0ccccc00','00ccc000','000c0000']+['00000000']*3)
+    for j, pattern in enumerate([
+        ['00111111','01666666','016ddddd','016d1111','016ddddd','016d1111','016ddddd','01611111'],
+        ['11111100','66666110','dddd6110','111d6110','dddd6110','111d6110','dddd6110','11116110'],
+        ['16666666','11333333','00111111','00164433','00163333','00163aa3','00163333','00111111'],
+        ['66666611','33333111','11111100','33333100','33333100','3aa33100','33333100','11111100'],
+        ['00164333']*7+['01666666'],['33333100']*7+['66666610']]):
+        cells[21+j//2][5+j%2] = art(pattern)
+
+
+def editor(i, hint=0):
     cells = [[95]*32 for _ in range(32)]
-    for y in range(1, 16):
-        cells[y] = [0]*32
-    write(cells, 1, 2, 'BEAT LAB    B SET    X PLAY', 1)
-    write(cells, 1, 4, 'NEED')
-    for j in range(8 if i >= 9 else 4):
-        write(cells, 13+j*2, 4, str(j+1))
-    for j, (name, count) in enumerate(LANES[i]):
-        write(cells, 1, 6+j*2, f'{count} {name}', 1)
-    write(cells, 1, 13, 'SELECT CLEAR    Y RUN', 1)
-    write(cells, 1, 15, 'FILL EACH ROW TO ITS NUMBER')
-    write(cells, 1, 21, 'ON', 1)
-    write(cells, 5, 21, ('FLOOR SOLID' if i in (8,11) else 'PRESS DOWN' if i in (1,7,10,12) else 'DECK B SOLID' if i == 4 else 'SHOT OR OPEN'))
-    write(cells, 1, 25, 'IN GAME   SELECT TO EDIT')
+    write(cells,1,2,'L'+str((i-1)//3+1)+' '+ROOMS[i-1].name,1)
+    n = len(LANES[i])
+    top, bottom = 5, 16+2*(n-1)
+    for y in range(top,bottom+1):
+        for x in range(1,19):
+            cells[y][x] = art([''.join('c' if (y==top and v==0 or y==bottom and v==7 or
+                x==1 and u==0 or x==18 and u==7) else '1' for u in range(8)) for v in range(8)])
+    title = {1:'ПРЕСС 01',4:'ПЛАТФОРМА',7:'ДВА ПРЕССА',8:'ДВА ЛЮКА',
+             9:'СТРЕЛЫ И ДВЕРЬ',10:'ДВА ПРЕССА',11:'ЛЮКИ И СТРЕЛЫ',12:'ПРЕССЫ И СТРЕЛЫ'}
+    label(cells,2,6,title[i],'a')
+    if n==1:
+        prompts = ('ВЫБЕРИ 2 УДАРА','ДОБАВЬ 1 УДАР','НАЖМИ Y ДЛЯ ИГРЫ')
+        label(cells,2,8,prompts[hint] if i==1 else 'ВКЛЮЧИ 3 ДОЛИ')
+        for k in range(4):
+            label(cells,5+3*k,9,str(k+1))
+    else:
+        label(cells,2,8,'ЗАПОЛНИ СТРОКИ')
+        for r,(name,_) in enumerate(LANES[i]):
+            label(cells,2,10+2*r,{'PRESS A':'П1','PRESS B':'П2','FLOOR A':'Л1','FLOOR B':'Л2','SHOT':'СТ','DOOR OPEN':'ДВ'}[name])
+    for y,key1,act1,key2,act2 in [(bottom-3,'B','УДАР' if i==1 else 'ШАГ','X','СЛУШАТЬ'),(bottom-1,'Y','ГОТОВО','A','ВЫЙТИ')]:
+        label(cells,2,y,key1,'c' if key1=='Y' else 'a')
+        label(cells,3,y,act1,'c' if key1=='Y' else '6')
+        label(cells,10,y,key2,'a')
+        label(cells,11,y,act2)
+        for x in (2,10):
+            # Invert the button glyph against a solid keycap.
+            glyph = EXTRA[cells[y][x]-102]
+            cells[y][x] = art([''.join(('c' if y==bottom-1 and x==2 else 'a') if c=='1' else '1'
+                                      for c in row) for row in glyph])
+    if i == 1:
+        for x in range(19,ROOMS[i-1].press//8):
+            cells[9][x]=art(['00000000']*3+['cccccccc']*2+['00000000']*3)
+        cells[9][ROOMS[i-1].press//8]=art(['000cc000','00cccc00','0cc11cc0','cc1111cc','cc1111cc','0cc11cc0','00cccc00','000cc000'])
     return struct.pack('<1024H', *(v | 0x2000 for row in cells for v in row))
 
 
 def generate():
     maps = [screen(False)] + [layout(r, i) for i, r in enumerate(ROOMS, 1)] + [screen(True)]
     asm, header = [], []
+    for h in (1,2):
+        Path(f'build/hudPrompt{h}.bin').write_bytes(editor(1,h))
+        asm.append(f'.section "prompt{h}" superfree\nprompt{h}:\n.incbin "build/hudPrompt{h}.bin"\n.ends')
+        header.append(f'extern u8 prompt{h};')
     for i, cells in enumerate(maps):
         hud = [95]*1024
         if 0 < i < len(maps)-1:
@@ -224,6 +294,9 @@ def generate():
     for i in [0, 1, 4, 7, 10, len(maps)-1]:
         header.append(f"    case {i}:")
         count = 1 if i in (0, len(maps)-1) else 3
+        if i == 1:
+            header += ['        dmaCopyVram(&prompt1, 0x6c00, 2048);',
+                       '        dmaCopyVram(&prompt2, 0x7000, 2048);']
         for part in range(count):
             if i+part in LANES:
                 header.append(f"        dmaCopyVram(&edit{i+part}, {0x6000 + part*1024:#x}, 2048);")
