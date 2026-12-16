@@ -1,0 +1,23 @@
+name: Publish Machine Awakening Beat Lab 2.0.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.0.3.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '0b6a430824d9e5aa0ea0078acbf051b362cf47cf' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.0.3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 0b6a430824d9e5aa0ea0078acbf051b362cf47cf
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.0.3.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "83f58d04583b7d5d9bd118787bd05ac112e3c11b56a95b46c19ac98dc37dbe07  $rom" | sha256sum --check
+          gh release create v2.0.3 "$rom" --target "$SOURCE" --title "Machine Awakening 2.0.3" --notes "SNES · Подписи A ↔ B и X ↔ Y. Назначения входов SNES сохранены. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
