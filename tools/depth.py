@@ -6,14 +6,14 @@ import struct
 
 # Each ramp shares colour zero (the hardware backdrop).
 RAMPS = [
-    [(3,6,11),(5,11,17),(8,17,22), (2,4,8),(4,9,15),(13,23,26), (3,7,12),(7,13,18),(28,15,5)],
-    [(1,7,9),(2,13,13),(4,19,17), (1,4,6),(2,10,12),(10,28,21), (2,6,9),(3,13,15),(19,31,17)],
+    [(3,5,12),(6,11,19),(11,19,24), (2,4,8),(4,9,15),(10,18,22), (3,7,12),(7,13,18),(28,15,5)],
+    [(1,7,9),(2,13,13),(4,19,17), (1,4,6),(2,10,12),(10,28,21), (2,6,9),(3,13,15),(12,24,17)],
     [(10,4,4),(17,6,3),(24,10,3), (5,3,5),(12,5,4),(31,19,5), (8,4,6),(18,7,3),(31,13,3)],
-    [(6,3,12),(12,6,18),(18,9,22), (3,2,8),(8,5,15),(23,11,24), (6,3,11),(14,7,20),(9,23,30)],
+    [(5,3,12),(13,5,17),(29,12,16), (3,2,8),(8,5,15),(23,11,24), (6,3,11),(14,7,20),(9,23,30)],
     [(2,5,12),(2,10,16),(4,18,24),(1,4,8),(3,12,19),(9,26,29),(2,6,9),(3,13,15),(19,31,27)],
     [(6,4,13),(9,9,21),(11,19,30),(3,2,7),(9,5,16),(23,12,31),(6,3,11),(14,7,20),(29,18,30)],
-    [(4,8,4),(9,13,5),(21,19,4),(3,5,2),(7,12,4),(24,30,7),(4,9,7),(10,13,6),(26,26,12)],
-    [(11,3,6),(16,4,8),(24,9,10),(5,2,6),(15,5,10),(31,16,6),(7,4,7),(17,4,12),(31,24,16)],
+    [(4,8,4),(9,13,5),(15,17,4),(3,5,2),(7,12,4),(18,23,5),(4,9,7),(10,13,6),(26,26,12)],
+    [(8,3,7),(14,4,8),(23,8,8),(5,2,6),(15,5,10),(31,16,6),(7,4,7),(17,4,12),(24,11,7)],
 ]
 
 
@@ -122,10 +122,65 @@ def scenery(zone):
                 dot(x,y,3 if d<14 or d in (19,34,46) else 2 if d<33 else 1 if d<48 else 0,6)
         for x in range(0,256,32):
             rect(x,58,4,100,0,7)
+    # Light spilling from overhead fixtures. Dither between adjacent tones
+    # only in open sky so the parallax layer never paints over machinery.
+    for y in range(56,142):
+        for x in range(256):
+            if ramp[y//8][x//8]!=5 or not px[y][x]:
+                continue
+            distance=abs((x+(y-56)//3)%128-68)
+            if distance < 12+(y-56)//5 and y<120:
+                if distance < 9+(y-56)//5 or (x+y)%2==0:
+                    if y<84 or (x+y)%4==0:
+                        px[y][x]=min(3,px[y][x]+1)
+    if zone in (0,3,4):
+        # Paired stacks with ladders and beacon caps.
+        for x,top in ((24,68),(216,81)):
+            for y in range(top,145):
+                w=4+(y-top)//26
+                rect(x-w,y,w*2,1,0,6)
+                dot(x-w+1,y,2,6)
+                if (y-top)%14==4:
+                    rect(x-w-2,y,w*2+4,2,1,6)
+            rect(x-2,top-3,4,2,3,7)
+    if zone in (1,2,6):
+        for x in range(0,256,64):
+            for y in range(60,144,8):
+                rect(x+1,y,5,1,2,6)
+                rect(x,y,1,8,0,6)
+                rect(x+6,y,1,8,0,6)
+            if zone==1:
+                for dx in (16,45):
+                    rect(x+dx,95,2,44,0,6)
+                    for y in range(98,140,8):
+                        rect(x+dx,y,2,2,2,6)
+            if zone==6:
+                for v in range(0,61):
+                    w=int((900-(v-30)**2)**.5)
+                    for dx in (-w,w):
+                        dot(x+32+dx,78+v,2,6)
+    if zone==5:
+        for x in range(0,256,64):
+            for y in range(76,138):
+                w=(31-abs(y-107))//3
+                rect(x+32-w,y,w*2+1,1,0,6)
+                dot(x+32,y,3,7)
+                dot(x+32+w,y,2,7)
+    if zone==7:
+        for x in range(256):
+            for y in range(58,146):
+                dx=x%128-64
+                d=int(hypot(dx,y-106))
+                if d in (38,39,40) and (abs(dx)%10)<7:
+                    dot(x,y,2,7)
+                if d<6:
+                    dot(x,y,3,7)
+                if abs(y-106)<=1 and abs(dx)<31:
+                    dot(x,y,3,7)
     # Catenaries, lattice gantry, near silhouettes.
     for x in range(256):
-        for k in (0,8):
-            y=59+int(21*sin(pi*(x%128)/128))+k
+        for k in (0,5):
+            y=59+int(16*sin(pi*(x%128)/128))+k
             px[y][x]=0
         dot(x,155+abs(x%16-8),0,6)
     for x in range(0,256,8):
@@ -143,7 +198,7 @@ def scenery(zone):
                        for j in range(8) for p in (0,1))
             idx=tiles.setdefault(data,len(tiles))
             indices.append(idx | (ramp[y//8][x//8]<<10))
-    assert len(tiles)<=512
+    assert len(tiles)<=512, (zone,len(tiles))
     return b''.join(tiles),struct.pack('<1024H',*indices)
 
 

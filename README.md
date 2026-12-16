@@ -1,10 +1,12 @@
-# Machine Awakening · 2.0.3
+# Machine Awakening · 2.1
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.0.3/machine-awakening-v2.0.3.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.1/machine-awakening-v2.1.sfc) · [Проверки](RELEASE.md)
 
-![Меню, пульт и подсказки](screenshots/v2.0.3.png)
+[Видео со звуком](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.1/walk-v2.1.mp4) · [Сравнение с 2.0.3](screenshots/compare-v2.1.png)
 
-## Кнопки в версии 2.0.3
+![Титульный экран и восемь уровней](screenshots/v2.1.png)
+
+## Управление
 
 Подписи рассчитаны на геймпад, где A и B, а также X и Y поменяны местами относительно SNES. Назначения входов SNES и формат сохранений не изменились.
 

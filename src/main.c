@@ -958,9 +958,9 @@ static void drawRoom(void)
     if (recovery)
         pose = 6;
     else if (!support)
-        pose = 12;
-    else if (walking && (tick & 4))
-        pose = (tick & 8) ? 10 : 172;
+        pose = speed < 0 ? 12 : 66;
+    else if (walking)
+        pose = (tick & 4) ? ((tick & 8) ? 10 : 172) : ((tick & 8) ? 64 : 0);
     else if (!walking && tick >= 152)
         pose = 174;
     if (x + 16 <= camera)
@@ -1218,7 +1218,9 @@ int main(void)
             u16 phaseLight = frameInBeat >> 2;
             if (phaseLight > 3)
                 phaseLight = 3;
-            setPaletteColor(27, glow[(bank >> 1) + phaseLight]);
+            color = glow[(bank >> 1) + phaseLight];
+            setPaletteColor(27, color);
+            setPaletteColor(15, color);
             setPaletteColor(INDICATOR_COLOR, ((puzzle && configured) || (partIndex == 2 && powered)) ? RGB5(9,28,19) : RGB5(29,13,3));
             if (partIndex == 2 && powered)
             {

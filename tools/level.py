@@ -2,6 +2,7 @@
 from pathlib import Path
 import struct
 import depth
+import title
 from typing import NamedTuple
 
 
@@ -73,41 +74,45 @@ def write(cells, x, y, text, ink=0):
 def layout(room, number):
     zone = (number - 1) // 3
     cells = [[0]*64 for _ in range(32)]
-    for y in range(5, 24):
-        for x in range(64):
-            if x % 8 == 0:
-                cells[y][x] = 6
-            elif y in (5, 13, 20):
-                cells[y][x] = 2
-            elif zone == 0:
-                cells[y][x] = 1 if y < 10 or y > 16 else 0
-            elif zone == 1:
-                cells[y][x] = 5 if x % 8 in (2, 3) else 0
-            elif zone == 2:
-                cells[y][x] = 5 if y % 6 == 0 else (1 if x % 4 == 2 else 0)
-            else:
-                cells[y][x] = 12 if x % 8 in (3, 5) else 0
-    # Recessed vents, riveted panels and strips of light.
-    for c in range(0,64,8):
-        for j in range(1,8):
-            cells[6][c+j] = art(['66666666','55555555','33333333','22222222']+['11111111']*4)
-            cells[12][c+j] = art(['11111111']*3+['33333333','55555555','44444444','33333333','11111111'])
-        for j in range(3,6):
-            cells[8][c+j] = art(['22222222','33333333','11111111','11111111']*2)
-            cells[9][c+j] = cells[8][c+j]
-            cells[13][c+j] = art(['11111111','cccccccc','66666666','cccccccc','44444444','33333333','22222222','11111111'])
+    # Steel window bays, floor trusses and recessed maintenance lights.
+    def metal(rows):
+        return art(rows.split())
+
+    rim = metal('77777777 55555555 33333333 22222222 77777777 34444443 33333333 77777777')
+    rail = metal('66666665 55555554 34444443 22222222 17222271 17777771 13333331 77777777')
+    vent = metal('11111111 73333337 77272727 77272727 77272727 77272727 71111117 77777777')
+    bolt = metal('77777777 12222221 12344321 12355321 12277221 11222211 77777777 11111111')
+    seam = metal('66666667 34444447 23222227 11111117 12111217 11111117 77777777 77777777')
+    conduit = metal('77777777 11222211 34444433 22222222 77777777 91111119 77777777 11111111')
+    post = metal('72432771 72432771 72432771 72432771 72432771 72432771 72432771 72432771')
+    strut = metal('77243327 77243327 77724332 07772433 00777243 00077724 00007772 00000777')
+    inset = metal('77777777 71111117 71999917 71888817 71999917 71111117 77777777 77777777')
+    lamp = metal('77777777 73333337 7ffffff7 76666667 7ffffff7 14444441 12222221 00000000')
+    lamp_end = metal('77777777 11111111 22227777 55537333 33227333 77777777 00000000 00000000')
+    cross = metal('27777772 32777723 73277237 77322377 77233277 72377327 23777732 37777773')
+    overhang = metal('11111111 17777771 17777771 17777771 17777771 17777771 77777777 00000000')
     for x in range(64):
-        if x % 16 not in (0,15):
-            for y in range(7,23):
-                cells[y][x] = 95
-        elif x%16==15:
-            for y in range(7,23):
-                cells[y][x] = 5 if y%5 else 1
-        if x%16 in (6,7,8,9):
-            cells[7][x] = art(['11111111','55555555','cccccccc','66666666','cccccccc','33333333','22222222','00000000'])
-    cells[24] = [3]*64
-    cells[25] = [9]*64
-    cells[26] = cells[27] = [5]*64
+        q = x%16
+        cells[4][x] = conduit if q not in (0,15) else bolt
+        cells[5][x] = (bolt,vent,vent,inset)[x%4] if q in (0,1,2,3,12,13,14,15) else cross
+        cells[6][x] = rim
+        cells[7][x] = overhang
+        for y in range(8,24):
+            cells[y][x] = 95
+        if q in (0,15):
+            for y in range(7,24):
+                cells[y][x] = (bolt if y in (8,16,22) else post) | (0x4000 if q==15 else 0)
+        if q in (1,14):
+            cells[8][x] = strut | (0x4000 if q==14 else 0)
+        if q in (5,10):
+            cells[7][x] = lamp_end | (0x4000 if q==10 else 0)
+        if 6<=q<=9:
+            cells[7][x] = lamp
+        cells[23][x] = 95 if q not in (0,15) else bolt
+        cells[24][x] = seam if x%4==3 else rail
+        cells[25][x] = (bolt,vent,vent,bolt,conduit,conduit,conduit,conduit)[x%8]
+    cells[26] = [rim]*64
+    cells[27] = [cross if x%4 else bolt for x in range(64)]
     for x in range(room.left//8, room.right//8):
         for y in range(15, 28):
             cells[y][x] = 95 if y < 22 else 0
@@ -121,6 +126,9 @@ def layout(room, number):
             cells[y][mid-4:mid+4] = [95]*8
             if y < 10:
                 cells[y][mid-1:mid+1] = [12, 13]
+        # Bolted socket at the top of each piston.
+        cells[6][mid-4:mid+4] = [rim,bolt,vent,12,13,vent,bolt,rim]
+        cells[7][mid-3:mid+3] = [strut,inset,12,13,inset,strut|0x4000]
         for y in (14, 15, 22):
             cells[y][mid-4] = cells[y][mid+3] = 94 if index else 10
         half = 2 if number==1 else 3
@@ -219,16 +227,16 @@ def screen(end):
     for x in (7, 23):
         for y in range(12, 17):
             cells[y][x] = 97
-    lines = (['SYSTEM ONLINE', 'NODES 8/8', 'START TO MENU'] if end
-             else ['MACHINE AWAKENING', 'L             R', 'START TO PLAY'])
-    for y, line in zip((7, 9, 20) if end else (7, 11, 18), lines):
-        write(cells, (32-len(line))//2, y, line, int(y != 14))
     if end:
+        for y,line in [(7,'SYSTEM ONLINE'),(9,'NODES 8/8'),(20,'START TO MENU')]:
+            write(cells, (32-len(line))//2, y, line, 1)
         write(cells, 9, 11, 'L  YOUR MIX  R', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
 
-    if not end:
-        write(cells, 10, 9, 'PULSE  V2-0', 1)
+    else:
+        write(cells, 8, 11, 'L             R', 1)
+        write(cells, 9, 18, 'START TO PLAY', 1)
+        write(cells, 11, 24, 'PULSE V2-1', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 9, 20, 'Y MIX AT 8/8')
     return cells
@@ -345,9 +353,10 @@ def editor(i, hint=0):
     return struct.pack('<1024H', *(v | 0x2000 for row in cells for v in row))
 
 
-def generate():
+def generate(tile, palette):
     maps = [screen(False)] + [layout(r, i) for i, r in enumerate(ROOMS, 1)] + [screen(True)]
     asm, header = [], []
+    title.generate(maps[0], FONT, tile, palette, asm, header)
     depth.generate(asm,header)
     # The title can use the space occupied by editor pages during gameplay.
     pages = bytearray()
@@ -389,6 +398,8 @@ def generate():
         header.append(f"    case {i}:")
         count = 1 if i in (0, len(maps)-1) else 3
         if i == 0:
+            header.append("        dmaCopyCGram(&titleArt, 48, 32);")
+            header.append("        dmaCopyVram(&titleArt+32, 0x3800, TITLE_BYTES);")
             header.append("        dmaCopyVram(&hudNames, 0x5800, 16384);")
         if i == 1:
             header += ['        dmaCopyVram(&prompt1, 0x6c00, 2048);',
