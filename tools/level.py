@@ -136,7 +136,7 @@ def layout(room, number):
         cells[18][switch] = 14
         cells[21][switch] = 7
         cells[22][switch] = cells[23][switch] = 6
-        write(cells, 55, 9, 'Y POWER', 1)
+        write(cells, 55, 9, 'X POWER', 1)
     else:
         cells[20][54:57] = [15]*3
         cells[24][59:61] = [9, 9]
@@ -156,7 +156,7 @@ def layout(room, number):
             for col in (30,35):
                 cells[y][col] = art(['01233210','01233210','01244210','01233210']*2)
     if number == 7:
-        write(cells, 38, 13, 'P1  B JUMP', 1)
+        write(cells, 38, 13, 'P1  A JUMP', 1)
         cells[24][42:44] = [4,4]
         cells[23][41] = cells[23][44] = 10
     if number in (10,24):
@@ -199,7 +199,7 @@ def layout(room, number):
         if number == 11:
             write(cells, 3, 10, 'WATCH THE FLASH', 1)
     if number in (9,11,12,18,21,22,24):
-        write(cells, 39, 12, 'B JUMP', 1)
+        write(cells, 39, 12, 'A JUMP', 1)
         if number in (9,21):
             write(cells, 3, 9, 'JUMP THE DARTS', 1)
         cells[21][50] = 100 | (7<<10)
@@ -230,7 +230,7 @@ def screen(end):
     if not end:
         write(cells, 10, 9, 'PULSE  V2-0', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
-        write(cells, 9, 20, 'X MIX AT 8/8')
+        write(cells, 9, 20, 'Y MIX AT 8/8')
     return cells
 
 
@@ -288,7 +288,7 @@ def label(cells, x, y, text, ink='6'):
 
 
 def terminal(cells):
-    label(cells, 2, 14, 'Y ПУЛЬТ', 'a')
+    label(cells, 2, 14, 'X ПУЛЬТ', 'a')
     cells[15][5] = art(['00000000','ccccccc0','0ccccc00','00ccc000','000c0000']+['00000000']*3)
     for j, pattern in enumerate([
         ['00111111','01666666','016ddddd','016d1111','016ddddd','016d1111','016ddddd','01611111'],
@@ -315,7 +315,7 @@ def editor(i, hint=0):
                   23:'ЛЮКИ И РАЗРЯД',24:'ПРОБУЖДЕНИЕ'})
     label(cells,2,6,title[i],'a')
     if n==1:
-        prompts = ('ВЫБЕРИ 2 УДАРА','ДОБАВЬ 1 УДАР','НАЖМИ Y ДЛЯ ИГРЫ')
+        prompts = ('ВЫБЕРИ 2 УДАРА','ДОБАВЬ 1 УДАР','НАЖМИ X ДЛЯ ИГРЫ')
         label(cells,2,8,prompts[hint] if i==1 else 'ВКЛЮЧИ 3 ДОЛИ')
         for k in range(4):
             label(cells,5+3*k,9,str(k+1))
@@ -328,9 +328,9 @@ def editor(i, hint=0):
             label(cells,2,10+2*r,{'PRESS A':'П1','PRESS B':'П2','FLOOR A':'Л1','FLOOR B':'Л2','SHOT':'СТ','DOOR OPEN':'ДВ','LASER A':'A','LASER B':'B'}[name])
     if i in (7,10):
         label(cells,2,8,'П1 + РАЗРЯД' if i==7 else 'П2 + ЛАЗЕР')
-    for y,key1,act1,key2,act2 in [(bottom-3,'B','УДАР' if i==1 else 'ШАГ','X','СЛУШАТЬ'),(bottom-1,'Y','ГОТОВО','A','ВЫЙТИ')]:
-        label(cells,2,y,key1,'c' if key1=='Y' else 'a')
-        label(cells,3,y,act1,'c' if key1=='Y' else '6')
+    for y,key1,act1,key2,act2 in [(bottom-3,'A','УДАР' if i==1 else 'ШАГ','Y','СЛУШАТЬ'),(bottom-1,'X','ГОТОВО','B','ВЫЙТИ')]:
+        label(cells,2,y,key1,'c' if key1=='X' else 'a')
+        label(cells,3,y,act1,'c' if key1=='X' else '6')
         label(cells,10,y,key2,'a')
         label(cells,11,y,act2)
         for x in (2,10):
