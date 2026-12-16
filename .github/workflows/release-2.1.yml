@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.1.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '3410a4a73370b7612b3e5e9107169f86884a869c' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 3410a4a73370b7612b3e5e9107169f86884a869c
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.1.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "7917b850dc08fe4fe5d30b03413e9b3f8e81afc044c628769bb123136c87bd66  $rom" | sha256sum --check
+          clip=walk-v2.1.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "990672f24bc6a653eaedba0a43336b5811bfb1133b668460243a0d9d5eb280a6  $clip" | sha256sum --check
+          gh release create v2.1 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.1" --notes "SNES · Новая графика восьми уровней, анимация робота и свет в ритме игры. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
