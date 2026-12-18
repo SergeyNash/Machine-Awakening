@@ -20,7 +20,7 @@ all: $(ROMNAME).sfc
 
 src/main.ps: build/art.inc src/press.h
 src/room_art.obj: build/art.inc
-build/art.inc: tools/draw_room.py tools/level.py tools/depth.py tools/story.py tools/title.py tools/service.py
+build/art.inc: tools/draw_room.py tools/level.py tools/depth.py tools/story.py tools/title.py tools/service.py tools/skyline.py
 	python3 -B $< $@
 
 build/pulse.it: tools/sound.py

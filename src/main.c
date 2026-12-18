@@ -602,10 +602,16 @@ static void showFilm(u8 *data, u16 bytes)
 static void enterRoom(u16 next)
 {
     setScreenOff();
+    REG_HDMAEN = 0;
     loadMap(next);
     // OBJ tiles 2..5 and 18..21 hold the press head and piston.
     if (next == 1)
     {
+        // The SNES starts drawing on line 1. Change offsets at tile rows 12 and 19.
+        HDMATable16[0] = 95;
+        HDMATable16[3] = 56;
+        HDMATable16[6] = 73;
+        HDMATable16[9] = 0;
         dmaCopyCGram(&steel, 112, 32);
         dmaCopyVram(&steel+32, 0x0020, 128);
         dmaCopyVram(&steel+160, 0x0120, 128);
@@ -639,7 +645,7 @@ static void enterRoom(u16 next)
         rotorTick = 0;
         dmaCopyVram(&rotors, 0x2fc0, 128);
         bgSetGfxPtr(2, 0x1000);
-        bgSetMapPtr(2, 0x7400, SC_32x32);
+        bgSetMapPtr(2, 0x7400, next == 1 ? SC_64x32 : SC_32x32);
         bgSetEnable(2);
         section(next, 0);
         oamSet(0, x, y / SUBPIXELS, 3, 0, 0, 0, 0);
@@ -749,11 +755,20 @@ static void scrollLevel(void)
 
     bgSetMapPtr(0, 0x3000 + (world >> 8) * 1024, SC_64x32);
     bgSetScroll(0, world & 255, 0);
-    bgSetScroll(2, (world >> 2) & 255, 0);
+    if (room && room <= 3)
+    {
+        // BG3 is two pages wide. The pause screen lives beyond both at 0x7c00.
+        *(u16 *)(HDMATable16+1) = world >> 3;
+        *(u16 *)(HDMATable16+4) = world >> 2;
+        *(u16 *)(HDMATable16+7) = world >> 1;
+        setParallaxScrolling(2);
+    }
+    else
+        bgSetScroll(2, (world >> 2) & 255, 0);
     if (!room)
         bgSetMapPtr(1, 0x5800 + selected*1024, SC_32x32);
     else if (paused)
-        bgSetMapPtr(1, 0x7800, SC_32x32);
+        bgSetMapPtr(1, 0x7c00, SC_32x32);
     else if (locked && room == 1 && hint)
         bgSetMapPtr(1, hint == 1 ? 0x6c00 : 0x7000, SC_32x32);
     else
@@ -1236,7 +1251,7 @@ int main(void)
         setPaletteColor(i+1, RGB5(6, 8, 10));
         setPaletteColor(i+2, RGB5(6, 8, 10));
     }
-    dmaCopyVram(&hudPause, 0x7800, 2048);
+    dmaCopyVram(&hudPause, 0x7c00, 2048);
     readArchive();
     enterRoom(0);
     while (1)

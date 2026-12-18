@@ -258,7 +258,7 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 9, 18, 'START TO PLAY', 1)
-        write(cells, 11, 24, 'PULSE V2-4', 1)
+        write(cells, 11, 24, 'PULSE V2-5', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 7, 20, 'Y MIX AFTER LEVEL 1')
     return cells

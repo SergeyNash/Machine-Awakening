@@ -3,10 +3,11 @@ from math import atan2, hypot, sin, pi
 from pathlib import Path
 from random import Random
 import struct
+import skyline
 
 # Each ramp shares colour zero (the hardware backdrop).
 RAMPS = [
-    [(3,5,12),(6,11,19),(11,19,24), (2,4,8),(4,9,15),(10,18,22), (3,7,12),(7,13,18),(28,15,5)],
+    skyline.COLORS,
     [(1,7,9),(2,13,13),(4,19,17), (1,4,6),(2,10,12),(10,28,21), (2,6,9),(3,13,15),(12,24,17)],
     [(10,4,4),(17,6,3),(24,10,3), (5,3,5),(12,5,4),(31,19,5), (8,4,6),(18,7,3),(31,13,3)],
     [(5,3,12),(13,5,17),(29,12,16), (3,2,8),(8,5,15),(23,11,24), (6,3,11),(14,7,20),(9,23,30)],
@@ -18,6 +19,8 @@ RAMPS = [
 
 
 def scenery(zone):
+    if zone == 0:
+        return skyline.panorama()
     rng = Random(1600+zone)
     px = [[1]*256 for _ in range(256)]
     ramp = [[5]*32 for _ in range(32)]
@@ -37,19 +40,18 @@ def scenery(zone):
     for x in range(256):
         for y in range(76,92):
             dot(x,y,1+int((x*5+y*3)%16 < y-76))
-    if zone in (0,3):
-        # Maintenance district / spires under an artificial sun.
-        if zone==3:
-            for y in range(55,123):
-                for x in range(44,112):
-                    if hypot(x-78,y-89)<32 and y%6!=0:
-                        dot(x,y,3)
+    if zone==3:
+        # Spires under an artificial sun.
+        for y in range(55,123):
+            for x in range(44,112):
+                if hypot(x-78,y-89)<32 and y%6!=0:
+                    dot(x,y,3)
         for x in range(0,256,8):
             y=rng.randrange(88,134)
             rect(x,y,8,90,1)
             rect(x+3,y-9,1,9,1)
         for x in range(0,256,24):
-            y=rng.randrange(91,147) if zone==0 else rng.randrange(68,146)
+            y=rng.randrange(68,146)
             rect(x,y,18,115,0,6)
             rect(x+2,y,4,105,1,6)
             rect(x+5,y-7,8,7,0,6)
@@ -58,8 +60,7 @@ def scenery(zone):
             for v in range(y+4,176,6):
                 for u in (3,7,11,15):
                     rect(x+u,v,2,2,rng.choice([1,1,2,3]),6)
-            if zone==3:
-                rect(x+17,y,1,86,3,7)
+            rect(x+17,y,1,86,3,7)
     if zone==1:
         # Ribbed coolant vessels.
         for x in range(0,256,64):
@@ -124,7 +125,7 @@ def scenery(zone):
                 if distance < 9+(y-56)//5 or (x+y)%2==0:
                     if y<84 or (x+y)%4==0:
                         px[y][x]=min(3,px[y][x]+1)
-    if zone in (0,3):
+    if zone==3:
         # Paired stacks with ladders and beacon caps.
         for x,top in ((24,68),(216,81)):
             for y in range(top,145):
@@ -169,18 +170,6 @@ def scenery(zone):
                 if abs(y-106)<=1 and abs(dx)<31:
                     dot(x,y,3,7)
     # A distinctive landmark on each 256-pixel parallax page.
-    if zone==0:
-        for i in range(60):
-            x,y=rng.randrange(256),rng.randrange(56,100)
-            if ramp[y//8][x//8]==5: dot(x,y,3)
-        for y in range(56,105):
-            for x in range(36,86):
-                d=hypot(x-60,y-81)
-                if d<21 and hypot(x-68,y-74)>17:
-                    dot(x,y,3 if d>19 or (x+2*y)%13 else 2)
-        for x in range(130,192):
-            y=84+(x-130)//4
-            if ramp[y//8][x//8]==5: dot(x,y,2)
     if zone==1:
         for x in range(0,256,64):
             for u in range(-19,20):
@@ -303,7 +292,7 @@ def generate(asm,header):
             asm.append(f'.section "{label}" superfree\n{label}:\n.incbin "build/{label}.bin"\n.ends')
             header.insert(0,f'extern u8 {label};')
         header += [f'case {zone}:', f'dmaCopyVram(&far{zone}, 0x1000, {len(tiles)});',
-                   f'dmaCopyVram(&sky{zone}, 0x7400, 2048);']
+                   f'dmaCopyVram(&sky{zone}, 0x7400, {len(grid)});']
         for k,(r,g,b) in enumerate(colors):
             header.append(f'setPaletteColor({21+k+k//3}, RGB5({r},{g},{b}));')
         header.append('break;')

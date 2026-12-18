@@ -1,6 +1,12 @@
-# Machine Awakening · 2.4
+# Machine Awakening · 2.5
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.4/machine-awakening-v2.4.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.5/machine-awakening-v2.5.sfc) · [Проверки](RELEASE.md)
+
+## Ночной город SERVICE · 2.5
+
+[Посмотреть прокрутку в движении](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.5/city-v2.5.mp4) · [Сравнить кадры 2.4 и 2.5](screenshots/compare-v2.5.png)
+
+За окнами первого уровня видны луна и облака, заводские корпуса, краны и дымовые трубы. При движении робота мостки проходят мимо быстрее города. Панорама занимает 512 пикселей по ширине. Скорость прокрутки неба составляет 1/8 скорости камеры, города 1/4, ближних конструкций 1/2.
 
 ## Архитектура SERVICE · 2.4
 
