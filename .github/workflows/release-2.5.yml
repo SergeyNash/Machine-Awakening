@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.5
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.5.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'bb7ba2fe518854c354309e172f0c6f857a9dfdfc' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: bb7ba2fe518854c354309e172f0c6f857a9dfdfc
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.5.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "8b0f77618c2e37cf090fbd92174b1448254506d2c6cad90113d1aee10bb8560b  $rom" | sha256sum --check
+          clip=city-v2.5.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "a0bbf90bd0f76f1136357a22cd678b968d74bd0393599fc884711b1b5558660d  $clip" | sha256sum --check
+          gh release create v2.5 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.5" --notes "SNES · Ночная панорама SERVICE с тремя скоростями прокрутки. Видео прохождения в 60 кадрах в секунду. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
