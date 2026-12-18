@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.2.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'df04a4d45f4fa6a83a8b42285065d1ff35d666db' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: df04a4d45f4fa6a83a8b42285065d1ff35d666db
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.2.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "36420d17a40f7f56b8c4456567b6e5359547db46dab572ea9877f87f81bbd9a6  $rom" | sha256sum --check
+          clip=studio-v2.2.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "95c7dad645ac37fe76dddc25107120f9ad064f3472c990c84fc896673faf9a15  $clip" | sha256sum --check
+          gh release create v2.2 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.2" --notes "SNES · Mix Studio открывается после первого уровня. Y входит в студию, A переключает FULL и SOLO. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
