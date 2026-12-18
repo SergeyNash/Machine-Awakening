@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.8
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.8.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '47614360acd6d2c8c58bba2573541be0b23cf64d' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.8
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 47614360acd6d2c8c58bba2573541be0b23cf64d
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.8.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "86badabb169897e930bc05b111683b849f279a3a367636e2c22838785dbf1278  $rom" | sha256sum --check
+          clip=signal-v2.8.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "b0513425dab46d33d2397e11bded89a313a3d5a19446615063c9adda057ff43e  $clip" | sha256sum --check
+          gh release create v2.8 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.8" --notes "SNES · Импульсы на кабеле первого пресса SERVICE повторяют ритм игрока. Крупный план в 60 FPS. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
