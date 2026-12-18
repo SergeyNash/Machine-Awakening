@@ -1,3 +1,13 @@
+# Machine Awakening · 2.2 · Mix Studio
+
+[ROM](roms/machine-awakening-v2.2.sfc) · [Запись из Snes9x](screenshots/studio-v2.2.mp4)
+
+Y открывает студию после первого пройденного уровня. A переключает полную аранжировку и партии игрока. L и R выбирают сохранённый микс. Start возвращает в меню.
+
+Проверки Snes9x в tests/studio.c используют тестовые сохранения с 0, 1, 3 и 8 пройденными уровнями. Проверены доступ, переходы по кругу, паузы на пустых долях SOLO и сохранность SRAM. Видео записано с тестовым сохранением первого уровня. Также прошли tests/press.c и tests/sync.c для 1010 и 0101. Полное прохождение 2.2 и тест на Recalbox не проводились.
+
+SHA-256 ROM `36420d17a40f7f56b8c4456567b6e5359547db46dab572ea9877f87f81bbd9a6`
+
 # Machine Awakening · 2.1
 
 [ROM](roms/machine-awakening-v2.1.sfc) · [Кадры](screenshots/v2.1.png) · [До и после](screenshots/compare-v2.1.png)

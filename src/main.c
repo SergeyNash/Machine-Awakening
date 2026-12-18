@@ -109,7 +109,9 @@ static u16 spriteSlot(u16 slot)
 // Each level owns eight instrument lanes. A four-step loop is repeated
 // twice in its byte. Only Y writes the player's draft into the mix.
 static u8 mix[64], bank, pulse, frameInBeat, layers, finished;
-static u8 programmed;
+static u8 programmed, solo;
+// Bits correspond to the lanes recorded by panels in each three-room zone.
+static u8 playerLanes[8] = {1,64,63,255,15,220,51,255};
 static s16 oldDeckY;
 static u8 voice[8] = {0, 5, 10, 11, 12, 9, 2, 1};
 static u8 pan[8] = {8, 5, 9, 11, 6, 9, 8, 10};
@@ -204,7 +206,16 @@ static void soundtrack(u8 arrangement)
     }
     if (!arrangement) return;
     pos = bit[pulse & 7];
-    if (frameInBeat >= 3 && frameInBeat <= 10)
+    if (room == COMPLETE)
+    {
+        // Queue the saved chord together with the cursor, including rests.
+        if (!frameInBeat)
+            for (id = 0; id < 8; id++)
+                if ((mix[bank+id] & pos) && (!solo || (playerLanes[bank>>3] & bit[id])))
+                    instrument(id, id ? 0x80 : 0xb0);
+        if (solo) return;
+    }
+    else if (frameInBeat >= 3 && frameInBeat <= 10)
     {
         id = frameInBeat-3;
         match = mix[bank+id] & pos;
@@ -233,15 +244,16 @@ static void listen(void)
 {
     u8 i, j, mask;
     for (i = 0; i < 8; i++)
-        part(128+4*i, 64+16*i, 100, i*8 == bank ? 46 : 40);
+        part(128+4*i, 64+16*i, 100, i*8 == bank ? 46 : (i < nodes ? 42 : 40));
     for (i = 0; i < 8; i++)
     {
         mask = 0;
         for (j = 0; j < 8; j++)
-            if (mix[bank+j] & bit[i])
+            if ((mix[bank+j] & bit[i]) && (!solo || (playerLanes[bank>>3] & bit[j])))
                 mask |= j < 2 ? 1 : (j < 5 ? 2 : 4);
         part(176+4*i, 64+i*16, 136, spriteSlot(19+mask));
     }
+    part(212, solo ? 126 : 62, 67, 46);
     part(208, 64+(pulse&7)*16, 132, 68);
 }
 
@@ -602,7 +614,8 @@ static void enterRoom(u16 next)
         for (j = 0; j < 64; j++)
             mix[j] = 0;
     }
-    bank = next == COMPLETE ? 56 : 0;
+    solo = 0;
+    bank = next == COMPLETE ? (nodes-1)*8 : 0;
     while (next > 3 && next < COMPLETE && bank < 56 && next > 3 + (bank >> 3)*3)
         bank += 8;
     finished = programmed = 0;
@@ -696,11 +709,12 @@ static void choose(u16 keys)
         selected = selected == last ? 0 : selected+1;
     for (i = 0; i < 8; i++)
         part(128+4*i, 64+i*16, 104, i == selected ? 46 : (i <= last ? 42 : 40));
-    if ((keys & KEY_X) && archive[2] == 8)
+    if ((keys & KEY_X) && archive[2])
     {
         for (i = 0; i < 64; i++) mix[i] = archive[i+3];
-        nodes = 8;
+        nodes = archive[2];
         enterRoom(COMPLETE);
+        if (selected < nodes) bank = selected*8;
     }
     else if (keys & KEY_START)
     {
@@ -1257,9 +1271,13 @@ int main(void)
             {
                 if (pressed & (KEY_L | KEY_R))
                 {
-                    bank = (bank + ((pressed & KEY_L) ? 56 : 8)) & 63;
+                    if (pressed & KEY_L)
+                        bank = bank ? bank-8 : (nodes-1)*8;
+                    else
+                        bank = bank+8 < nodes*8 ? bank+8 : 0;
                     downbeat();
                 }
+                if (pressed & KEY_B) solo ^= 1;
                 advanceClock();
                 soundtrack(1);
                 listen();
@@ -1268,7 +1286,6 @@ int main(void)
                 choose(pressed);
             else if (pressed & KEY_START)
             {
-                selected = 0;
                 enterRoom(0);
             }
             continue;

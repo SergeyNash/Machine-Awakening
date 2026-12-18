@@ -228,17 +228,18 @@ def screen(end):
         for y in range(12, 17):
             cells[y][x] = 97
     if end:
-        for y,line in [(7,'SYSTEM ONLINE'),(9,'NODES 8/8'),(20,'START TO MENU')]:
+        for y,line in [(7,'MIX STUDIO'),(9,'FULL    SOLO'),(20,'START TO MENU')]:
             write(cells, (32-len(line))//2, y, line, 1)
         write(cells, 9, 11, 'L  YOUR MIX  R', 1)
+        write(cells, 9, 19, 'A TOGGLE MODE', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
 
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 9, 18, 'START TO PLAY', 1)
-        write(cells, 11, 24, 'PULSE V2-1', 1)
+        write(cells, 11, 24, 'PULSE V2-2', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
-        write(cells, 9, 20, 'Y MIX AT 8/8')
+        write(cells, 7, 20, 'Y MIX AFTER LEVEL 1')
     return cells
 
 
