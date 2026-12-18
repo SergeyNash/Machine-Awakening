@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.9
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.9.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '13ce6646c8ace6b638580b2ec609c919ce964701' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.9
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 13ce6646c8ace6b638580b2ec609c919ce964701
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.9.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "e2b6bf637f344f8e62fe78522e57be93dd3403ce8a4517d731566f312025b114  $rom" | sha256sum --check
+          clip=wake-v2.9.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "c3170d7fb3e54129d0933707becce6b5d0bc383d57a67ad7f371ab9d94b639fc  $clip" | sha256sum --check
+          gh release create v2.9 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.9" --notes "SNES · Три состояния SERVICE. Настройте ритм и включите питание у выхода, чтобы увидеть рассвет. Видео в 60 FPS. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
