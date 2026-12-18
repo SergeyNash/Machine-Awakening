@@ -1,5 +1,6 @@
 """Generate level geometry, SNES map pages and matching C definitions."""
 from pathlib import Path
+from russian import check
 import struct
 import depth
 import service
@@ -22,7 +23,17 @@ class Room(NamedTuple):
     phase: int = 0
 
 
-ZONES = ("SERVICE","REACTOR","FOUNDRY","OVERDRIVE","TIDES","PRISM","SURGE","CORE")
+ZONES = ("РЕМЦЕХ","РЕАКТОР","ЛИТЕЙНАЯ","РАЗГОН","ПРИЛИВЫ","ПРИЗМА","ВСПЛЕСК","ЯДРО")
+SECTIONS = (
+    "СИГНАЛ", "ПЕРЕХОД", "ПРОТИВОХОД",
+    "ДИРИЖЁР", "ЛИФТ", "КОДА",
+    "УНИСОН", "ЛЮКИ", "ЗАЛП",
+    "СДВИГ", "ПЕРЕПРАВА", "ЭСТАФЕТА",
+    "ОТЛИВ", "ПРОТИВОТОК", "ПОДЪЁМ",
+    "ДВА ЛУЧА", "РАЗЛОМ", "ДОЖДЬ",
+    "ЦЕПЬ", "ЭКСПРЕСС", "РАЗРЯД",
+    "СПЕКТР", "ЗАПАЛ", "ПРОБУЖДЕНИЕ",
+)
 ROOMS = [
     Room("SIGNAL", 192, 0, 272, 328),
     Room("TRANSFER", left=96, right=416, width=32, tracks=2),
@@ -58,10 +69,14 @@ FONT = {
 }
 
 
+# Separate banks of 39 tiles. Deduplicate identical Latin button and Cyrillic shapes.
+BANKS = ([], [])
+
+
 def lettering(tile, backing="0"):
     data = bytearray()
-    for color in "6a":
-        for glyph in FONT.values():
+    for color, bank in zip("6a", BANKS):
+        for glyph in bank + ["00"*6]*(39-len(bank)):
             rows = ['00000000']
             for row in bytes.fromhex(glyph):
                 rows.append('0' + ''.join(color if row & (16 >> x) else '0'
@@ -71,8 +86,17 @@ def lettering(tile, backing="0"):
 
 
 def write(cells, x, y, text, ink=0):
+    check(text, (32 if y == 2 else len(cells[y])) - x)
+    bank = BANKS[ink]
     for i, char in enumerate(text):
-        cells[y][x+i] = 0 if char == ' ' else 16 + ink*len(FONT) + list(FONT).index(char)
+        if char == ' ':
+            cells[y][x+i] = 0
+            continue
+        glyph = GLYPHS[char]
+        if glyph not in bank:
+            assert len(bank) < 39, text
+            bank.append(glyph)
+        cells[y][x+i] = 16 + ink*39 + bank.index(glyph)
 
 
 def layout(room, number):
@@ -160,12 +184,13 @@ def layout(room, number):
         cells[18][switch] = 14
         cells[21][switch] = 7
         cells[22][switch] = cells[23][switch] = 6
-        write(cells, 55, 9, 'X POWER', 1)
+        write(cells, 55, 9, 'X ПУСК', 1)
     else:
         cells[20][54:57] = [15]*3
         cells[24][59:61] = [9, 9]
-    write(cells, 1, 2, f'L{zone+1} {ZONES[zone]}', 1)
-    write(cells, 15, 2, f'{(number-1)%3+1}/3 {room.name}')
+    write(cells, 1, 2, str(zone+1))
+    write(cells, 3, 2, ZONES[zone], 1)
+    write(cells, 15, 2, f'{(number-1)%3+1}/3 {SECTIONS[number-1]}')
     if room.right - room.left > 64:
         for col in range(room.left//8, room.right//8):
             cells[26][col] = 96
@@ -173,38 +198,38 @@ def layout(room, number):
                 for y in range(16, 26):
                     cells[y][col] = 97
     if number == 1:
-        write(cells, 42, 16, 'BELT >', 1)
+        write(cells, 42, 16, 'ЛЕНТА >', 1)
     if number in (5,15,20):
-        write(cells, 14, 11, 'LIFT', 1)
+        write(cells, 14, 11, 'ЛИФТ', 1)
         for y in range(8,28):
             for col in (30,35):
                 cells[y][col] = art(['01233210','01233210','01244210','01233210']*2)
     if number == 7:
-        write(cells, 38, 13, 'P1  A JUMP', 1)
+        write(cells, 38, 13, 'П1  A ПРЫЖОК', 1)
         cells[24][42:44] = [4,4]
         cells[23][41] = cells[23][44] = 10
     if number in (10,24):
-        write(cells, 39, 10, 'P2 LASER', 1)
+        write(cells, 39, 10, 'П2 ЛАЗЕР', 1)
         for col in (44,45):
             cells[12][col] = cells[24][col] = 94
     if number in (14,15):
-        write(cells, 25 if number==14 else 9, 15, 'BACK' if number==14 else 'BOOST', 1)
+        write(cells, 25 if number==14 else 9, 15, 'НАЗАД' if number==14 else 'РАЗГОН', 1)
     if number in (16,22):
         for mid in (23,39):
             for col in (mid-1,mid):
                 cells[12][col] = cells[24][col] = 94 if mid==39 else 10
-        write(cells,22,10,'A',1)
-        write(cells,38,10,'B',1)
+        write(cells,22,10,'1',1)
+        write(cells,38,10,'2',1)
     if number in (19,21,23):
         mid = {19:27,21:29,23:33}[number]
         cells[24][mid-2:mid+2] = [4]*4
-        write(cells,mid-2,16,'JUMP',1)
+        write(cells,mid-2,16,'ПРЫЖОК',1)
     if number == 20:
-        write(cells,23,10,'FAST LIFT',1)
+        write(cells,23,10,'БЫСТРЫЙ ЛИФТ',1)
     if number == 2:
-        write(cells, 3, 8, 'SWAP ON THE CHIME', 1)
+        write(cells, 3, 8, 'НА ЗВОНОК СМЕНИ ПЛАТФОРМУ', 1)
     if number == 3:
-        write(cells, 25, 19, 'HOLD', 1)
+        write(cells, 25, 19, 'ЖДИ', 1)
         cells[24][25:29] = [9]*4
     if room.tracks and number != 4:
         for i in range(6):
@@ -221,11 +246,11 @@ def layout(room, number):
                 cells[y][start:start+12] = [0]*12
             cells[25][start-1] = cells[25][start+12] = 4
         if number == 11:
-            write(cells, 3, 10, 'WATCH THE FLASH', 1)
+            write(cells, 3, 10, 'СЛЕДИ ЗА ВСПЫШКОЙ', 1)
     if number in (9,11,12,18,21,22,24):
-        write(cells, 39, 12, 'A JUMP', 1)
+        write(cells, 39, 12, 'A ПРЫЖОК', 1)
         if number in (9,21):
-            write(cells, 3, 9, 'JUMP THE DARTS', 1)
+            write(cells, 3, 9, 'ПЕРЕПРЫГНИ СТРЕЛЫ', 1)
         cells[21][50] = 100 | (7<<10)
         cells[22][50] = 100 | (7<<10)
     # Keep vents clear of press markings, lift tracks and gaps.
@@ -252,18 +277,19 @@ def screen(end):
         for y in range(12, 17):
             cells[y][x] = 97
     if end:
-        for y,line in [(7,'MIX STUDIO'),(9,'FULL    SOLO'),(20,'START TO MENU')]:
+        for y,line in [(7,'СТУДИЯ'),(9,'ВСЕ     СОЛО'),(20,'START В МЕНЮ')]:
             write(cells, (32-len(line))//2, y, line, 1)
-        write(cells, 9, 11, 'L  YOUR MIX  R', 1)
-        write(cells, 9, 19, 'A TOGGLE MODE', 1)
+        write(cells, 9, 11, 'L  ТВОЙ МИКС R', 1)
+        write(cells, 9, 19, 'A СМЕНА РЕЖИМА', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
 
     else:
         write(cells, 8, 11, 'L             R', 1)
-        write(cells, 9, 18, 'START TO PLAY', 1)
-        write(cells, 11, 24, 'PULSE V2-9', 1)
+        write(cells, 10, 18, 'START ИГРАТЬ', 1)
+        write(cells, 13, 24, '2.9.1')
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
-        write(cells, 7, 20, 'Y MIX AFTER LEVEL 1')
+        write(cells, 5, 20, 'Y', 1)
+        write(cells, 7, 20, 'СТУДИЯ ПОСЛЕ 1 УРОВНЯ')
     return cells
 
 
@@ -300,7 +326,7 @@ GLYPHS.update({
     'Ы':'11111d15151d','Ь':'10101e11111e','Я':'0f11110f0911',
     'З':'1e010601011e','Ж':'15150e0e1515','Ц':'121212121f01',
     'Щ':'151515151f01','Ю':'1215151d1512','Ё':'0a1f101e101f',
-    'Ф':'040e15150e04','+':'0004041f0404'})
+    '.':'000000000404','У':'11110f01021c','Э':'1e010f01011e','Ъ':'18180e09090e','Ф':'040e15150e04','+':'0004041f0404'})
 EXTRA = []
 
 
@@ -312,6 +338,7 @@ def art(rows):
 
 
 def label(cells, x, y, text, ink='6'):
+    check(text, len(cells[y]) - x)
     for j, ch in enumerate(text):
         if ch != ' ':
             lines = ['11111111']
@@ -334,7 +361,7 @@ def terminal(cells):
 
 def editor(i, hint=0):
     cells = [[95]*32 for _ in range(32)]
-    write(cells,1,2,'L'+str((i-1)//3+1)+' '+ROOMS[i-1].name,1)
+    write(cells,1,2,str((i-1)//3+1)+' '+SECTIONS[i-1])
     n = len(LANES[i])
     top, bottom = 5, 16+2*(n-1)
     for y in range(top,bottom+1):
@@ -354,23 +381,23 @@ def editor(i, hint=0):
             label(cells,5+3*k,9,str(k+1))
     else:
         if i not in (7,10):
-            cue = {14:'ЛЕНТА НАЗАД',16:'A И B ВКЛ',19:'П1 + РАЗРЯД',21:'СТ + РАЗРЯД',
-                   22:'A И B ВКЛ',23:'Л1 + РАЗРЯД',24:'П2 + ЛАЗЕР'}
+            cue = {14:'ЛЕНТА НАЗАД',16:'ОБА ЛАЗЕРА ВКЛ',19:'П1 + РАЗРЯД',21:'СТ + РАЗРЯД',
+                   22:'ОБА ЛАЗЕРА ВКЛ',23:'Л1 + РАЗРЯД',24:'П2 + ЛАЗЕР'}
             label(cells,2,8,cue.get(i,'ЗАПОЛНИ СТРОКИ'))
         for r,(name,_) in enumerate(LANES[i]):
-            label(cells,2,10+2*r,{'PRESS A':'П1','PRESS B':'П2','FLOOR A':'Л1','FLOOR B':'Л2','SHOT':'СТ','DOOR OPEN':'ДВ','LASER A':'A','LASER B':'B'}[name])
+            label(cells,2,10+2*r,{'PRESS A':'П1','PRESS B':'П2','FLOOR A':'Л1','FLOOR B':'Л2','SHOT':'СТ','DOOR OPEN':'ДВ','LASER A':'1','LASER B':'2'}[name])
     if i in (7,10):
         label(cells,2,8,'П1 + РАЗРЯД' if i==7 else 'П2 + ЛАЗЕР')
     for y,key1,act1,key2,act2 in [(bottom-3,'A','УДАР' if i==1 else 'ШАГ','Y','СЛУШАТЬ'),(bottom-1,'X','ГОТОВО','B','ВЫЙТИ')]:
-        label(cells,2,y,key1,'c' if key1=='X' else 'a')
         label(cells,3,y,act1,'c' if key1=='X' else '6')
-        label(cells,10,y,key2,'a')
         label(cells,11,y,act2)
-        for x in (2,10):
-            # Invert the button glyph against a solid keycap.
-            glyph = EXTRA[cells[y][x]-102]
-            cells[y][x] = art([''.join(('c' if y==bottom-1 and x==2 else 'a') if c=='1' else '1'
-                                      for c in row) for row in glyph])
+        for x,key in ((2,key1),(10,key2)):
+            # Generate inverted keycaps directly to save scarce VRAM tiles.
+            ink = 'c' if key == 'X' else 'a'
+            rows = [ink*8]
+            for bits in bytes.fromhex(GLYPHS[key]):
+                rows.append(ink + ''.join('1' if bits & (16 >> k) else ink for k in range(5)) + ink*2)
+            cells[y][x] = art(rows + [ink*8])
     if i == 1:
         for x in range(19,ROOMS[i-1].press//8):
             cells[9][x]=art(['00000000']*3+['44444444']*2+['00000000']*3)
@@ -407,14 +434,14 @@ def rotors(tile, asm, header):
 def generate(tile, palette):
     maps = [screen(False)] + [layout(r, i) for i, r in enumerate(ROOMS, 1)] + [screen(True)]
     asm, header = [], []
-    title.generate(maps[0], FONT, tile, palette, asm, header)
+    title.generate(maps[0], GLYPHS, tile, palette, asm, header)
     depth.generate(asm,header)
     lighting.generate(asm,header)
     awakening.generate(asm,header,tile)
     for i in range(1,4):
         service.fit(maps[i], ROOMS[i-1], art)
     # The amber route signs need opaque lettering over the inspection lamps.
-    assert len(FONT) == 39
+
     signs = lettering(tile, '1')[39*32:]
     Path("build/steel.bin").write_bytes(palette(service.STEEL) + service.press(tile) + signs + atmosphere.effects(tile, palette) + service.signal(tile, palette))
     asm.append('.section "steel" superfree\nsteel:\n.incbin "build/steel.bin"\n.ends')

@@ -2,6 +2,7 @@
 from math import isqrt, sin, pi
 from random import Random
 from pathlib import Path
+from russian import check
 
 
 def generate(cells, font, tile, palette, asm, header):
@@ -49,8 +50,9 @@ def generate(cells, font, tile, palette, asm, header):
     rect(0,77,256,1,6)
 
     # Hand-shaded sloped lettering with a dark keyline over the skyline.
-    for name,y0,scale,inks in [('MACHINE',12,4,[15,14,13,6,14,13]),
-                                ('AWAKENING',42,3,[12,12,11,10,9,10])]:
+    for name,y0,scale,inks in [('ПРОБУЖДЕНИЕ',12,3,[15,14,13,6,14,13]),
+                                ('МАШИНЫ',39,4,[12,12,11,10,9,10])]:
+        check(name, 224 // (6*scale))
         for outline in (True,False):
             for i,ch in enumerate(name):
                 for row,bits in enumerate(bytes.fromhex(font[ch])):

@@ -1,6 +1,7 @@
 """Generate four synchronized Mode 1 animation frames per interlude."""
 import struct
 from pathlib import Path
+from russian import check
 from math import isqrt
 
 SCRIPT = [
@@ -37,7 +38,7 @@ def generate(tile, palette, robot, glyphs):
                     box(x-d,y+i,2*d+1,1,c)
 
             def text(y,s,c):
-                assert len(s)<=30
+                check(s, 30)
                 for n,ch in enumerate(s):
                     if ch==' ': continue
                     for j,v in enumerate(bytes.fromhex(font[ch])):

@@ -1,6 +1,14 @@
-# Machine Awakening · 2.9
+# Пробуждение машины · 2.9.1
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.9/machine-awakening-v2.9.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.9.1/machine-awakening-v2.9.1.sfc) · [Проверки](RELEASE.md)
+
+## Русская версия · 2.9.1
+
+[Кадры из игры](screenshots/ru-v2.9.1.png)
+
+Основной язык игры — русский. Латиницей обозначены кнопки геймпада SNES. В меню выберите уровень кнопками L и R и нажмите START. После первого уровня кнопка Y открывает студию. В ремцехе нажмите X у пульта, задайте удары кнопкой A, прослушайте ритм кнопкой Y и примените его кнопкой X. Кнопка B закрывает пульт без изменений.
+
+В описаниях прошлых версий и старых видео сохранены прежние названия.
 
 ## Пробуждение SERVICE · 2.9
 
