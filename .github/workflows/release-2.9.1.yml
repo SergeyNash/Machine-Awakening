@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.9.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.9.1.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '8ff8fce29c3eaae3cfca464fe45f1d2727fbe839' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.9.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 8ff8fce29c3eaae3cfca464fe45f1d2727fbe839
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.9.1.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "b5ad2ae8060f078a9bfb8aa7e36cce77f59bc80de9ceedd94fb529a48b5218a0  $rom" | sha256sum --check
+          preview=ru-v2.9.1.png
+          gh api "repos/$GH_REPO/contents/screenshots/$preview?ref=$SOURCE" --jq '.content' | base64 --decode > "$preview"
+          echo "8eaf3239598f5a9ad106e9c744fed55c068c883efd123314d0e4e26a30ee4f0b  $preview" | sha256sum --check
+          gh release create v2.9.1 "$rom" "$preview" --target "$SOURCE" --title "Machine Awakening 2.9.1" --notes "SNES · Русская версия игры «Пробуждение машины». Переведены заставка, меню, студия, все 8 уровней и 24 секции. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
