@@ -24,6 +24,8 @@ static int symbol(char *name){
         }
     abort();
 }
+// AWAKEN=1 also tests stopping the preview, undo, reopening and powering up.
+// The extended route stops at the switch to show the completed skyline.
 int main(void){
     if(getenv("CAPTURE")){ movie=fopen("service.raw","wb"); audio=fopen("service.pcm","wb"); }
     static char data[524288];
@@ -51,13 +53,28 @@ int main(void){
         {1368,129}, {1369,128}, {1508,0}, {1523,128}, {1563,0},
         {1601,128}, {1702,130}, {1703,128}, {2100,0}
     };
-    int index=0,seen=0;
+    int index=0,seen=0,extended=getenv("AWAKEN")!=NULL;
+    int energy=symbol("energy");
+    static const int preview[][2]={
+        {520,512}, {521,0}, {555,512}, {556,0}, {600,256}, {601,0},
+        {645,2}, {646,0}, {670,1}, {671,0}, {690,128}, {691,0},
+        {705,128}, {706,0}, {730,1}, {731,0}, {1703,0}, {1911,128},
+        {2100,0}
+    };
+    int extra=0;
     for(frames=0;frames<2100;frames++){
         if(frames==inputs[index][0]) keys=inputs[index++][1];
+        if(extended && frames==preview[extra][0]) keys=preview[extra++][1];
         retro_run();
         if(frames<250)continue;
         assert(!ram[recovery]);
         assert(ram[room]>=1 && ram[room]<=4);
+        if(frames==255 || frames==390) assert(ram[energy]==0);
+        if(frames==480) assert(ram[energy]==16);
+        if(extended && (frames==548 || frames==640)) assert(ram[energy]==0);
+        if(extended && frames==590) assert(ram[energy]==16);
+        if(frames==790 || frames==1160 || frames==1690) assert(ram[energy]==16);
+        if(frames==1722 || frames==1880) assert(ram[energy]==32);
         seen |= 1<<ram[room];
         if(ram[room]==4)break;
     }

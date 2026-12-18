@@ -1,6 +1,14 @@
-# Machine Awakening · 2.8
+# Machine Awakening · 2.9
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.8/machine-awakening-v2.8.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.9/machine-awakening-v2.9.sfc) · [Проверки](RELEASE.md)
+
+## Пробуждение SERVICE · 2.9
+
+[Видео со звуком](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.9/wake-v2.9.mp4) · [Сравнение с 2.8](screenshots/compare-v2.9.png)
+
+В начале завод спит. На первом пульте включите первую и третью клетки и нажмите Y. Пока звучит ритм, цех освещён. Остановите прослушивание и свет погаснет. Примените ритм кнопкой X, чтобы запустить вентиляцию и включить свет.
+
+В конце COUNTER нажмите X у POWER и задержитесь на пару секунд. За окнами наступит рассвет, а индикатор на стене повторит ритм первого пресса. Можно сразу идти дальше.
 
 ## Энергия · 2.8
 

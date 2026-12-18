@@ -624,6 +624,38 @@ typedef union { u8 *ptr; struct { u16 address; u8 bank; } bus; } LightAddress;
 // One shared color for the diffuser and its reflection on the walkway.
 static u16 diffuser[4] = {RGB5(16,31,31), RGB5(10,31,30), RGB5(6,28,27), RGB5(4,24,24)};
 
+// Frames 0, 16 and 32 are standby, running and restored power.
+// Leave the beat indicators at CGRAM 113..114 intact.
+static u16 energy;
+static void energyPalette(void)
+{
+    u16 offset = energy<<6;
+    dmaCopyCGram(&wake+offset, 20, 24);
+    dmaCopyCGram(&wake+offset+38, 115, 26);
+}
+
+static void updateEnergy(u16 phaseLight)
+{
+    u16 goal = 0;
+    if (finished) goal = 32;
+    else if ((programmed & 1) || (locked && playing && notes[0])) goal = 16;
+    if (!paused && energy != goal)
+    {
+        if (energy < goal) energy++;
+        else energy--;
+        energyPalette();
+    }
+    REG_CGADSUB = energy >= 4 ? 0x24 : 0;
+    if (energy == 16 || energy == 32)
+    {
+        setPaletteColor(124, diffuser[phaseLight]);
+        if (energy == 32)
+        {
+            setPaletteColor(27, RGB5(31,28-phaseLight*2,12-phaseLight*2));
+        }
+    }
+}
+
 static void startLights(void)
 {
     LightAddress gradient;
@@ -684,6 +716,9 @@ static void enterRoom(u16 next)
     }
     else if (room >= 1 && room <= 3)
     {
+        dmaCopyCGram(&steel, 112, 32);
+        dmaCopyVram(&robot_tiles+128*32, 0x0800, 256);
+        dmaCopyVram(&robot_tiles+144*32, 0x0900, 256);
         dmaCopyVram(&robot_tiles+64, 0x0020, 128);
         dmaCopyVram(&robot_tiles+576, 0x0120, 128);
         dmaCopyVram(&room_tiles+55*32, 0x2370, 39*32);
@@ -715,6 +750,14 @@ static void enterRoom(u16 next)
     if (next && next < COMPLETE)
     {
         backdrop(bank >> 3);
+        if (next == 1)
+        {
+            energy = 0;
+            energyPalette();
+            REG_CGADSUB = 0;
+            dmaCopyVram(&wake+2112, 0x0800, 256);
+            dmaCopyVram(&wake+2368, 0x0900, 256);
+        }
         rotorTick = 0;
         dmaCopyVram(&rotors, 0x2fc0, 128);
         bgSetGfxPtr(2, 0x1000);
@@ -882,7 +925,8 @@ static void atmosphere(void)
     u16 world = partIndex*512 + camera;
     u16 age, i;
     s16 left;
-    for (i=0; i<4; i++)
+    // The second pair of stacks comes online with the main switch.
+    for (i=0; i<(finished ? 4 : 2); i++)
     {
         age = (rotorTick + i*19) & 63;
         left = ((stacks[i] - (world>>2) + (age>>2) + 10) & 511) - 16;
@@ -1161,7 +1205,16 @@ static void drawRoom(void)
         panel();
     oamSetVisible(0, OBJ_SHOW);
     if (room==1) drawSignal();
-    if (room<=3 && !locked) atmosphere();
+    if (room<=3 && !locked && (programmed & 1)) atmosphere();
+    if (room==3 && finished)
+    {
+        // Replay the saved press pattern on the cabinet beside the power switch.
+        u16 level = (mix[0] & bit[pulse & 7]) ? 3 : 1;
+        if (frameInBeat > 12) level--;
+        part(96, 352, 144, 128+2*level);
+        part(100, 368, 144, 128+2*((level+pulse)&3));
+        part(104, 384, 144, 128+2*level);
+    }
     if (first)
         drawPress(4, first, leadTick);
     if (second)
@@ -1440,15 +1493,18 @@ int main(void)
         {
             u16 phaseLight = frameInBeat >> 2;
             // Update four shared tiles during VBlank, independently of the beat.
-            if (!paused && !(++rotorTick & 3))
+            if (!paused && (room>3 || energy) && !(++rotorTick & 3))
                 dmaCopyVram(&rotors + ((rotorTick & 28) << 5), 0x2fc0, 128);
             if (phaseLight > 3)
                 phaseLight = 3;
             color = glow[(bank >> 1) + phaseLight];
-            setPaletteColor(27, color);
-            setPaletteColor(15, color);
             if (room <= 3)
-                setPaletteColor(124, diffuser[phaseLight]);
+                updateEnergy(phaseLight);
+            else
+            {
+                setPaletteColor(27, color);
+            }
+            setPaletteColor(15, color);
             setPaletteColor(INDICATOR_COLOR, ((puzzle && configured) || (partIndex == 2 && powered)) ? RGB5(9,28,19) : RGB5(29,13,3));
             if (partIndex == 2 && powered)
             {

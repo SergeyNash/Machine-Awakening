@@ -1,3 +1,13 @@
+# Machine Awakening · 2.9
+
+[ROM](roms/machine-awakening-v2.9.sfc) · [Видео SERVICE](screenshots/wake-v2.9.mp4) · [Слева 2.8, справа 2.9](screenshots/compare-v2.9.png)
+
+Изменения освещения и анимации ограничены первым уровнем. Сборка PVSnesLib 4.8.0. В Snes9x пройдены все три секции SERVICE до REACTOR без смертей. Кадр REACTOR совпал с 2.8. На обычном маршруте все 40 начал звуков совпали по кадрам с 2.8.
+
+Проверены шесть ритмов первого пресса, синхронизация 1010 и 0101, пауза, освещение и переход между уровнями. Для записи видео использован tests/service.c с AWAKEN=1, включая остановку прослушивания, отмену, повторный вход и ожидание у POWER. Полную кампанию и Recalbox не проверяли.
+
+SHA-256 ROM `e2b6bf637f344f8e62fe78522e57be93dd3403ce8a4517d731566f312025b114`
+
 # Machine Awakening · 2.8
 
 [ROM](roms/machine-awakening-v2.8.sfc) · [Крупный план в 60 FPS](screenshots/signal-v2.8.mp4) · [Слева 2.7, справа 2.8](screenshots/compare-v2.8.png)

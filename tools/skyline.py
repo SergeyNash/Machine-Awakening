@@ -92,7 +92,7 @@ def panorama():
         rect(x+8,y-10,1,8,0)
         for v in range(y+4,150,6):
             for u in range(x+7,x+w-2,5):
-                rect(u,v,2,2,3 if rng.randrange(9)==0 else 1)
+                rect(u,v,2,2,3 if rng.randrange(3)==0 else 1)
     # Domed gas holders and a crane in the transfer district.
     for x,y in [(51,132),(181,136),(267,138),(413,121)]:
         bank(x,y,15,12,0)

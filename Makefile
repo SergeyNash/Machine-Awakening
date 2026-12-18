@@ -20,11 +20,11 @@ all: $(ROMNAME).sfc
 
 src/main.ps: build/art.inc src/press.h
 src/room_art.obj: build/art.inc
-build/art.inc: tools/draw_room.py tools/level.py tools/depth.py tools/story.py tools/title.py tools/service.py tools/skyline.py tools/lighting.py tools/atmosphere.py
+build/art.inc: tools/draw_room.py tools/level.py tools/depth.py tools/story.py tools/title.py tools/service.py tools/skyline.py tools/lighting.py tools/atmosphere.py tools/awakening.py
 	python3 -B $< $@
 
 build/pulse.it: tools/sound.py
 	python3 -B $<
 
 clean: cleanBuildRes cleanRom cleanAudio
-	rm -f build/art.inc build/pulse.it build/maps.inc build/level.h build/map*.bin build/hud*.bin build/far*.bin build/sky*.bin build/film*.bin build/title.bin build/rotors.bin build/steel.bin build/cones*.bin build/falloff.bin
+	rm -f build/art.inc build/pulse.it build/maps.inc build/level.h build/map*.bin build/hud*.bin build/far*.bin build/sky*.bin build/film*.bin build/title.bin build/rotors.bin build/steel.bin build/cones*.bin build/falloff.bin build/wake.bin

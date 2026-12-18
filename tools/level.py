@@ -5,6 +5,7 @@ import depth
 import service
 import lighting
 import atmosphere
+import awakening
 import title
 from typing import NamedTuple
 
@@ -260,7 +261,7 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 9, 18, 'START TO PLAY', 1)
-        write(cells, 11, 24, 'PULSE V2-8', 1)
+        write(cells, 11, 24, 'PULSE V2-9', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 7, 20, 'Y MIX AFTER LEVEL 1')
     return cells
@@ -409,6 +410,7 @@ def generate(tile, palette):
     title.generate(maps[0], FONT, tile, palette, asm, header)
     depth.generate(asm,header)
     lighting.generate(asm,header)
+    awakening.generate(asm,header,tile)
     for i in range(1,4):
         service.fit(maps[i], ROOMS[i-1], art)
     # The amber route signs need opaque lettering over the inspection lamps.
