@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.4
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.4.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'a82bd58943c6ab11c8c605f56ebcb1be46d626cf' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.4
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: a82bd58943c6ab11c8c605f56ebcb1be46d626cf
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.4.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "b9267b94e175a95de8f510ecb82bbe8a4698eda8d1605dbd9879367be181a8e1  $rom" | sha256sum --check
+          clip=service-v2.4.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "fb0f99f19a1a31782700ef0846eb28826c889f7f7123ef81cec325c643e74edc  $clip" | sha256sum --check
+          gh release create v2.4 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.4" --notes "SNES · Обновлена архитектура первого уровня SERVICE. Видео содержит прохождение всех трёх секций. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
