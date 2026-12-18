@@ -2,6 +2,7 @@
 from pathlib import Path
 import struct
 import depth
+import service
 import title
 from typing import NamedTuple
 
@@ -257,7 +258,7 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 9, 18, 'START TO PLAY', 1)
-        write(cells, 11, 24, 'PULSE V2-3', 1)
+        write(cells, 11, 24, 'PULSE V2-4', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 7, 20, 'Y MIX AFTER LEVEL 1')
     return cells
@@ -405,6 +406,11 @@ def generate(tile, palette):
     asm, header = [], []
     title.generate(maps[0], FONT, tile, palette, asm, header)
     depth.generate(asm,header)
+    for i in range(1,4):
+        service.fit(maps[i], ROOMS[i-1], art)
+    Path("build/steel.bin").write_bytes(palette(service.STEEL) + service.press(tile))
+    asm.append('.section "steel" superfree\nsteel:\n.incbin "build/steel.bin"\n.ends')
+    header.append("extern u8 steel;")
     # The title can use the space occupied by editor pages during gameplay.
     pages = bytearray()
     for name in ZONES:

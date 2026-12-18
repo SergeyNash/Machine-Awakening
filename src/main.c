@@ -603,6 +603,18 @@ static void enterRoom(u16 next)
 {
     setScreenOff();
     loadMap(next);
+    // OBJ tiles 2..5 and 18..21 hold the press head and piston.
+    if (next == 1)
+    {
+        dmaCopyCGram(&steel, 112, 32);
+        dmaCopyVram(&steel+32, 0x0020, 128);
+        dmaCopyVram(&steel+160, 0x0120, 128);
+    }
+    else if (room >= 1 && room <= 3)
+    {
+        dmaCopyVram(&robot_tiles+64, 0x0020, 128);
+        dmaCopyVram(&robot_tiles+576, 0x0120, 128);
+    }
     bgSetMapPtr(0, 0x3000, SC_64x32);
     bgSetMapPtr(1, 0x5000, SC_32x32);
     bgSetScroll(0, 0, 0);

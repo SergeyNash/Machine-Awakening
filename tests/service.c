@@ -1,0 +1,69 @@
+// Build like sync.c. Replay the first level from boot with no SRAM or RAM edits.
+// Optional CAPTURE=1 writes service.raw and service.pcm from frame 140.
+#define main sync_test
+#include "sync.c"
+#undef main
+static FILE *movie,*audio;
+static void capture(const void *p,unsigned w,unsigned h,size_t pitch){
+    if(movie && p && frames>=140){
+        assert(w==256 && h==224 && fmt==RETRO_PIXEL_FORMAT_RGB565);
+        for(unsigned i=0;i<h;i++) fwrite((char*)p+i*pitch,2,w,movie);
+    }
+}
+static size_t sound(const int16_t *d,size_t n){
+    if(audio && frames>=140) fwrite(d,4,n,audio);
+    return batch(d,n);
+}
+static int symbol(char *name){
+    FILE *f=fopen("machine-awakening.sym","r");
+    char line[256],label[128]; unsigned addr;
+    assert(f);
+    while(fgets(line,sizeof line,f))
+        if(sscanf(line,"%x tccs_src/main.asm_%127s",&addr,label)==2 && !strcmp(label,name)){
+            fclose(f);return addr-0x7e0000;
+        }
+    abort();
+}
+int main(void){
+    if(getenv("CAPTURE")){ movie=fopen("service.raw","wb"); audio=fopen("service.pcm","wb"); }
+    static char data[524288];
+    FILE *f=fopen("machine-awakening.sfc","rb");
+    assert(f && fread(data,1,sizeof data,f)==sizeof data);
+    fclose(f);
+    retro_set_environment(env);
+    retro_set_video_refresh(capture);
+    retro_set_audio_sample(sample);
+    retro_set_audio_sample_batch(sound);
+    retro_set_input_poll(poll);
+    retro_set_input_state(pad);
+    retro_init();
+    retro_set_controller_port_device(0,1);
+    struct retro_game_info rom={realpath("machine-awakening.sfc",NULL),data,sizeof data,NULL};
+    assert(retro_load_game(&rom));
+    unsigned char *ram=retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    int room=symbol("room"), recovery=symbol("recovery");
+    static const int inputs[][2]={
+        {0,0}, {180,8}, {181,0}, {210,8}, {211,0}, {260,2}, {261,0},
+        {310,1}, {311,0}, {340,128}, {341,0}, {355,128}, {356,0},
+        {370,1}, {371,0}, {420,512}, {421,0}, {755,2}, {756,0},
+        {806,128}, {936,129}, {937,128}, {1095,0}, {1203,129},
+        {1204,128}, {1223,0}, {1294,129}, {1295,128}, {1329,0},
+        {1368,129}, {1369,128}, {1508,0}, {1523,128}, {1563,0},
+        {1601,128}, {1702,130}, {1703,128}, {2100,0}
+    };
+    int index=0,seen=0;
+    for(frames=0;frames<2100;frames++){
+        if(frames==inputs[index][0]) keys=inputs[index++][1];
+        retro_run();
+        if(frames<250)continue;
+        assert(!ram[recovery]);
+        assert(ram[room]>=1 && ram[room]<=4);
+        seen |= 1<<ram[room];
+        if(ram[room]==4)break;
+    }
+    assert(seen==30);
+    puts("PASS SERVICE to REACTOR");
+    retro_unload_game();
+    retro_deinit();
+    return 0;
+}

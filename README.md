@@ -1,6 +1,12 @@
-# Machine Awakening · 2.3
+# Machine Awakening · 2.4
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.3/machine-awakening-v2.3.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.4/machine-awakening-v2.4.sfc) · [Проверки](RELEASE.md)
+
+## Архитектура SERVICE · 2.4
+
+[Прохождение первого уровня](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.4/service-v2.4.mp4) · [Сравнение с 2.3](screenshots/compare-v2.4.png)
+
+В SIGNAL, TRANSFER и COUNTER появились стальные опоры, потолочные фермы, подвесные кабели и трубы под настилом. В SIGNAL от пульта к прессу идёт кабель. Пока он статичный. Новая графика ограничена первым уровнем.
 
 ## Графика версии 2.3
 
