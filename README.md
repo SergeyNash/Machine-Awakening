@@ -1,6 +1,12 @@
-# Machine Awakening · 2.5
+# Machine Awakening · 2.6
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.5/machine-awakening-v2.5.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.6/machine-awakening-v2.6.sfc) · [Проверки](RELEASE.md)
+
+## Освещение SERVICE · 2.6
+
+[Видео прохождения в 60 FPS](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.6/lights-v2.6.mp4) · [Сравнение с 2.5](screenshots/compare-v2.6.png)
+
+В SIGNAL, TRANSFER и COUNTER появились бирюзовые конусы света и янтарные рабочие лампы. Яркость бирюзовых ламп и отражений на настиле меняется в такт. Свет падает на фон, сохраняя цвета робота, пульта и сигналов опасности.
 
 ## Ночной город SERVICE · 2.5
 

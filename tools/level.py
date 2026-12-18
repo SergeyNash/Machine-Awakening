@@ -3,6 +3,7 @@ from pathlib import Path
 import struct
 import depth
 import service
+import lighting
 import title
 from typing import NamedTuple
 
@@ -55,7 +56,7 @@ FONT = {
 }
 
 
-def lettering(tile):
+def lettering(tile, backing="0"):
     data = bytearray()
     for color in "6a":
         for glyph in FONT.values():
@@ -63,7 +64,7 @@ def lettering(tile):
             for row in bytes.fromhex(glyph):
                 rows.append('0' + ''.join(color if row & (16 >> x) else '0'
                                           for x in range(5)) + '00')
-            data += tile(rows + ['00000000'])
+            data += tile([r.replace('0',backing) for r in rows + ['00000000']])
     return data
 
 
@@ -258,7 +259,7 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 9, 18, 'START TO PLAY', 1)
-        write(cells, 11, 24, 'PULSE V2-5', 1)
+        write(cells, 11, 24, 'PULSE V2-6', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 7, 20, 'Y MIX AFTER LEVEL 1')
     return cells
@@ -406,9 +407,13 @@ def generate(tile, palette):
     asm, header = [], []
     title.generate(maps[0], FONT, tile, palette, asm, header)
     depth.generate(asm,header)
+    lighting.generate(asm,header)
     for i in range(1,4):
         service.fit(maps[i], ROOMS[i-1], art)
-    Path("build/steel.bin").write_bytes(palette(service.STEEL) + service.press(tile))
+    # The amber route signs need opaque lettering over the inspection lamps.
+    assert len(FONT) == 39
+    signs = lettering(tile, '1')[39*32:]
+    Path("build/steel.bin").write_bytes(palette(service.STEEL) + service.press(tile) + signs)
     asm.append('.section "steel" superfree\nsteel:\n.incbin "build/steel.bin"\n.ends')
     header.append("extern u8 steel;")
     # The title can use the space occupied by editor pages during gameplay.

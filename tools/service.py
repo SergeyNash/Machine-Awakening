@@ -3,7 +3,7 @@ STEEL = [
     (1,2,4), (6,8,10), (6,8,10), (1,2,5),
     (2,4,8), (3,6,11), (4,8,15), (6,11,19),
     (8,14,22), (12,18,26), (18,23,29), (26,30,31),
-    (10,6,6), (22,10,3), (31,17,3), (31,26,12),
+    (8,31,29), (22,10,3), (31,17,3), (31,26,12),
 ]
 
 
@@ -97,6 +97,41 @@ def fit(cells, room, art):
         cells[9][m-1:m+1]=[ram,ram|flip]
         half=2 if not room.second else 3
         cells[25][m-half:m+half]=[warning]*(half*2)
+
+    # A hanging inspection lamp once per screen, smaller amber work lights
+    # in the alternating bays. Leave the press sockets and pit edges intact.
+    hood = metal('00033333 00398666 03876555 38766666 34444444 38999999 003ccccc 000ccccc')
+    tube = metal('33333333 55555555 44444444 66666666 33333333 99999999 cccccccc bbbbbbbb')
+    chain = metal('55555555 33333333 00000373 00000363 00000373 00000363 00003777 00037777')
+    amber = metal('33333333 76555555 65444444 3ddddddd 3effffff 3eeeeeee 033ddddd 00000000')
+    small = metal('33333333 76555555 5ddd4444 5efe4444 5ded4444 54444444 43333333 33333333')
+    strip = metal('cccccccc 88888888 55555555 33333333 66666666 55555555 44444444 33333333')
+    collar = metal('99999999 76555554 76544554 76ed4554 76fe4554 76ed4554 86555554 33333333')
+    reflector = metal('33333333 75555555 65dddddd 55deeeee 54dddddd 54444444 43333333 33333333')
+    warm = metal('00033333 003dddd6 03ded565 03dd5555 03444444 00333333 00000000 00000000')
+    inlay = metal('44444444 33333333 66666666 4dddddd4 3eeeeee3 33333333 55555555 44444444')
+    rimlight = metal('33333333 89999999 76555555 6deeeedd 65dddd55 65555555 54444444 33333333')
+    for m in (8,40):
+        cells[6][m-1:m+1]=[chain,chain|flip]
+        cells[7][m-3:m+3]=[95,hood,tube,tube|flip,hood|flip,95]
+        for x in range(m-3,m+3):
+            if cells[24][x]==rail: cells[24][x]=strip
+    for m in (24,56):
+        if not any(c and abs(c//8-m)<5 for c in (room.press,room.second)):
+            cells[7][m-3:m+3]=[95,warm,amber,amber|flip,warm|flip,95]
+            cells[6][m-1:m+1]=[reflector,reflector|flip]
+    for m in range(16,64,16):
+        if cells[6][m]==cap: cells[6][m]=small
+        if cells[6][m-1]==cap|flip: cells[6][m-1]=small|flip
+    for center in (room.press,room.second):
+        if center:
+            m=center//8
+            cells[5][m-3]=rimlight
+            cells[5][m+2]=rimlight|flip
+            for u in (m-2,m+1):
+                if cells[26][u]==duct: cells[26][u]=inlay
+            cells[6][m-2]=collar
+            cells[6][m+1]=collar|flip
 
     for x,y,v in labels:
         cells[y][x]=v

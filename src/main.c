@@ -599,15 +599,52 @@ static void showFilm(u8 *data, u16 bytes)
     cinema = 0;
 }
 
+// BG3 and backdrop only. The color window does not affect sprites, HUD or BG1.
+typedef union { u8 *ptr; struct { u16 address; u8 bank; } bus; } LightAddress;
+
+// One shared color for the diffuser and its reflection on the walkway.
+static u16 diffuser[4] = {RGB5(16,31,31), RGB5(10,31,30), RGB5(6,28,27), RGB5(4,24,24)};
+
+static void startLights(void)
+{
+    LightAddress gradient;
+    gradient.ptr = &falloff;
+    REG_WOBJSEL = 0xa0;
+    REG_WOBJLOG = 0;
+    REG_CGWSEL = 0x10;
+    REG_CGADSUB = 0x24;
+    REG_COLDATA = 0xe0;
+    REG_DMAP4 = 4;
+    REG_BBAD4 = 0x26;
+    REG_DMAP5 = 0;
+    REG_BBAD5 = 0x32;
+    REG_A1T5LH = gradient.bus.address;
+    REG_A1B5 = gradient.bus.bank;
+}
+
+static void scrollLights(u16 world)
+{
+    LightAddress mask;
+    u16 center = (64-world)&255;
+    u16 slot = center&127;
+    mask.ptr = center < 128 ? &cones0 : &cones1;
+    REG_A1T4LH = mask.bus.address + (slot<<8) - (slot<<5);
+    REG_A1B4 = mask.bus.bank;
+    REG_HDMAEN = HDMA_CHANNEL3 | HDMA_CHANNEL4 | HDMA_CHANNEL5;
+}
+
 static void enterRoom(u16 next)
 {
     setScreenOff();
     REG_HDMAEN = 0;
+    REG_CGWSEL = REG_CGADSUB = REG_WOBJSEL = 0;
+    REG_COLDATA = 0xe0;
     loadMap(next);
     // OBJ tiles 2..5 and 18..21 hold the press head and piston.
     if (next == 1)
     {
         // The SNES starts drawing on line 1. Change offsets at tile rows 12 and 19.
+        startLights();
         HDMATable16[0] = 95;
         HDMATable16[3] = 56;
         HDMATable16[6] = 73;
@@ -615,11 +652,13 @@ static void enterRoom(u16 next)
         dmaCopyCGram(&steel, 112, 32);
         dmaCopyVram(&steel+32, 0x0020, 128);
         dmaCopyVram(&steel+160, 0x0120, 128);
+        dmaCopyVram(&steel+288, 0x2370, 39*32);
     }
     else if (room >= 1 && room <= 3)
     {
         dmaCopyVram(&robot_tiles+64, 0x0020, 128);
         dmaCopyVram(&robot_tiles+576, 0x0120, 128);
+        dmaCopyVram(&room_tiles+55*32, 0x2370, 39*32);
     }
     bgSetMapPtr(0, 0x3000, SC_64x32);
     bgSetMapPtr(1, 0x5000, SC_32x32);
@@ -762,6 +801,7 @@ static void scrollLevel(void)
         *(u16 *)(HDMATable16+4) = world >> 2;
         *(u16 *)(HDMATable16+7) = world >> 1;
         setParallaxScrolling(2);
+        scrollLights(world);
     }
     else
         bgSetScroll(2, (world >> 2) & 255, 0);
@@ -1268,6 +1308,8 @@ int main(void)
             color = glow[(bank >> 1) + phaseLight];
             setPaletteColor(27, color);
             setPaletteColor(15, color);
+            if (room <= 3)
+                setPaletteColor(124, diffuser[phaseLight]);
             setPaletteColor(INDICATOR_COLOR, ((puzzle && configured) || (partIndex == 2 && powered)) ? RGB5(9,28,19) : RGB5(29,13,3));
             if (partIndex == 2 && powered)
             {
