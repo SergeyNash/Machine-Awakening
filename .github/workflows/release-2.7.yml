@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.7
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.7.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '9ce003f5c9a6468ee98679a65d6eec4c8319971f' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.7
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 9ce003f5c9a6468ee98679a65d6eec4c8319971f
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.7.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "a41670f1fb8faee051e93cff776a8298e4ed766e438faa32ad518ea6fbccd2c1  $rom" | sha256sum --check
+          clip=motion-v2.7.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "a0aab5ce2bbcf2661fd62d9b794941b851e2d9a47ce0b7c501d24241f4c81d9e  $clip" | sha256sum --check
+          gh release create v2.7 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.7" --notes "SNES · Анимация SERVICE. Искры от прессов, пар, дым над городом и пыль в лучах света. Видео прохождения в 60 FPS. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
