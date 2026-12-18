@@ -133,6 +133,9 @@ def fit(cells, room, art):
             cells[6][m-2]=collar
             cells[6][m+1]=collar|flip
 
+    # Match the valve sprite origins in atmosphere().
+    grate = metal('aaaaaaaa 78787878 53535353 73737373 53535353 73737373 53535353 33333333')
+    cells[24][{'SIGNAL':31,'TRANSFER':10,'COUNTER':43}[room.name]]=grate
     for x,y,v in labels:
         cells[y][x]=v
 

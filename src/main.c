@@ -327,6 +327,20 @@ static void monitor(void)
     part(268, camera+64+beat*16, 26, 68);
 }
 
+// Only the first row and editor controls are live at the SERVICE panel.
+// Avoid clearing 75 OAM entries on the same frame as the first attack.
+static void closePanel(void)
+{
+    u16 i;
+    if (room==1)
+    {
+        for (i=160; i<176; i+=4) oamSetVisible(i, OBJ_HIDE);
+        for (i=256; i<=268; i+=4) oamSetVisible(i, OBJ_HIDE);
+    }
+    else
+        for (i=4; i<=300; i+=4) oamSetVisible(i, OBJ_HIDE);
+}
+
 static void editScore(u16 keys)
 {
     u16 i;
@@ -338,8 +352,7 @@ static void editScore(u16 keys)
         rewindScore();
         downbeat();
         tick = CYCLE-1;
-        for (i = 4; i <= 300; i += 4)
-            oamSetVisible(i, OBJ_HIDE);
+        closePanel();
         return;
     }
     if (keys & KEY_LEFT)
@@ -388,8 +401,7 @@ static void editScore(u16 keys)
     playing = 1;
     rewindScore();
     tick = CYCLE-1;
-    for (i = 4; i <= 300; i += 4)
-        oamSetVisible(i, OBJ_HIDE);
+    closePanel();
 }
 
 // Convert note edges to the same animation clock used for collisions.
@@ -653,12 +665,22 @@ static void enterRoom(u16 next)
         dmaCopyVram(&steel+32, 0x0020, 128);
         dmaCopyVram(&steel+160, 0x0120, 128);
         dmaCopyVram(&steel+288, 0x2370, 39*32);
+        // Replace sprite slots 52..55 and 60..63 only during SERVICE.
+        dmaCopyCGram(&steel+1536, 144, 64);
+        dmaCopyVram(&steel+1600, 0x0c80, 256);
+        dmaCopyVram(&steel+1856, 0x0d80, 256);
+        dmaCopyVram(&steel+2112, 0x0e80, 256);
+        dmaCopyVram(&steel+2368, 0x0f80, 256);
     }
     else if (room >= 1 && room <= 3)
     {
         dmaCopyVram(&robot_tiles+64, 0x0020, 128);
         dmaCopyVram(&robot_tiles+576, 0x0120, 128);
         dmaCopyVram(&room_tiles+55*32, 0x2370, 39*32);
+        dmaCopyVram(&robot_tiles+200*32, 0x0c80, 256);
+        dmaCopyVram(&robot_tiles+216*32, 0x0d80, 256);
+        dmaCopyVram(&robot_tiles+232*32, 0x0e80, 256);
+        dmaCopyVram(&robot_tiles+248*32, 0x0f80, 256);
     }
     bgSetMapPtr(0, 0x3000, SC_64x32);
     bgSetMapPtr(1, 0x5000, SC_32x32);
@@ -828,19 +850,78 @@ static void part(u16 id, s16 worldX, u16 screenY, u16 tile)
     oamSetEx(id, OBJ_SMALL, OBJ_SHOW);
 }
 
+// The shafts and warning lamps stay in front. These particles use the
+// eight free OAM entries after the conveyor and scroll with their source.
+static void mote(u16 id, s16 left, u16 top, u16 tile, u8 palette)
+{
+    if (left <= -16 || left >= 256)
+    {
+        oamSetVisible(id, OBJ_HIDE);
+        return;
+    }
+    oamSet(id, left & 511, top, 1, 0, 0, tile, palette);
+    oamSetEx(id, OBJ_SMALL, OBJ_SHOW);
+}
+
+static void atmosphere(void)
+{
+    static u16 stacks[4] = {20,117,288,389};
+    static u8 height[4] = {106,106,108,112};
+    u16 world = partIndex*512 + camera;
+    u16 age, i;
+    s16 left;
+    for (i=0; i<4; i++)
+    {
+        age = (rotorTick + i*19) & 63;
+        left = ((stacks[i] - (world>>2) + (age>>2) + 10) & 511) - 16;
+        mote(332+i*4, left, height[i]-14-(age>>2), age<16 ? 232 : age<36 ? 234 : 236, 2);
+    }
+    // Dust descends in the cone, offset so the three clusters never reset together.
+    for (i=0; i<3; i++)
+    {
+        age = (rotorTick + i*43) & 127;
+        left = ((62 + i*9 - world - 7 + (age>>4)) & 255) - 8;
+        mote(348+i*4, left, 78+(age>>1), 238, 1);
+    }
+    // A pressure valve at the edge of each solid landing.
+    age = rotorTick & 63;
+    left = room == 1 ? 244 : room == 2 ? 76 : 340;
+    if (age < 36)
+        mote(360, left-camera+(age>>3), 177-(age>>1),
+             age<10 ? 232 : (age<22 ? 234 : 236), 1);
+    else
+        oamSetVisible(360, OBJ_HIDE);
+}
+
 static void drawPress(u16 base, s16 center, u16 time)
 {
     u16 i;
     u16 top = pressTop(time);
     u16 fx = base == 4 ? 272 : 280;
     s16 half = room == 1 ? 16 : 24;
-    if (time >= IMPACT && time < IMPACT+8)
+    if (room<=3 && time>=IMPACT && time<IMPACT+12 &&
+        (room!=1 || ((configured || playing) && !(notes[0] & bit[(beat+3)&3]))))
+    {
+        u16 age = time-IMPACT;
+        u16 tile = 200 + (age<3 ? 0 : age<6 ? 2 : age<9 ? 4 : 6);
+        part(fx,center-half-15-age-(age>>1),176-age,tile);
+        oamMemory[fx+3] |= 0x40;
+        part(fx+4,center+half-1+age+(age>>1),176-age,tile);
+    }
+    else if (room<=3 && time>=LIFT)
+    {
+        u16 age = time-LIFT;
+        u16 tile = age<5 ? 232 : age<10 ? 234 : 236;
+        mote(fx,center-half-9-age-camera,175-age*2,tile,1);
+        mote(fx+4,center+half-7+age-camera,175-age*2,tile,1);
+    }
+    else if (room>3 && time >= IMPACT && time < IMPACT+8)
     {
         s16 age = time - IMPACT;
         part(fx, center-half-10-age, 177-age, 168);
         part(fx+4, center+half-6+age, 177-age, 168);
     }
-    else if (time >= LIFT)
+    else if (room>3 && time >= LIFT)
     {
         s16 age = time-LIFT;
         part(fx, center-half-10-age, 160-age*2, 170);
@@ -1023,6 +1104,7 @@ static void drawRoom(void)
     if (locked)
         panel();
     oamSetVisible(0, OBJ_SHOW);
+    if (room<=3 && !locked) atmosphere();
     if (first)
         drawPress(4, first, leadTick);
     if (second)

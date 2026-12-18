@@ -1,6 +1,12 @@
-# Machine Awakening · 2.6
+# Machine Awakening · 2.7
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.6/machine-awakening-v2.6.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.7/machine-awakening-v2.7.sfc) · [Проверки](RELEASE.md)
+
+## Анимация SERVICE · 2.7
+
+[Видео со звуком в 60 FPS](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.7/motion-v2.7.mp4) · [Сравнение с 2.6](screenshots/compare-v2.7.png)
+
+При ударе пресса разлетаются искры, при подъёме выходит пар. В трёх секциях SERVICE добавлены паровые клапаны в настиле, дым над трубами и пыль в лучах. При редактировании ритма фоновые частицы скрыты, а реакцию пресса можно наблюдать при прослушивании.
 
 ## Освещение SERVICE · 2.6
 

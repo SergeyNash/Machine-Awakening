@@ -4,6 +4,7 @@ import struct
 import depth
 import service
 import lighting
+import atmosphere
 import title
 from typing import NamedTuple
 
@@ -259,7 +260,7 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 9, 18, 'START TO PLAY', 1)
-        write(cells, 11, 24, 'PULSE V2-6', 1)
+        write(cells, 11, 24, 'PULSE V2-7', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 7, 20, 'Y MIX AFTER LEVEL 1')
     return cells
@@ -413,7 +414,7 @@ def generate(tile, palette):
     # The amber route signs need opaque lettering over the inspection lamps.
     assert len(FONT) == 39
     signs = lettering(tile, '1')[39*32:]
-    Path("build/steel.bin").write_bytes(palette(service.STEEL) + service.press(tile) + signs)
+    Path("build/steel.bin").write_bytes(palette(service.STEEL) + service.press(tile) + signs + atmosphere.effects(tile, palette))
     asm.append('.section "steel" superfree\nsteel:\n.incbin "build/steel.bin"\n.ends')
     header.append("extern u8 steel;")
     # The title can use the space occupied by editor pages during gameplay.
