@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.6
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.6.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '7b9e95a7c7cea4c9780766d7c63e2053149686bd' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.6
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 7b9e95a7c7cea4c9780766d7c63e2053149686bd
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.6.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "8f109db84d14f0030ae3b4064c7e76c243ba8cb4652434e378b40f43139e3766  $rom" | sha256sum --check
+          clip=lights-v2.6.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "38cc76d03c589f808177eaa2c2c2061e9a2dffbc05d65e4bbbe5de86f4b610eb  $clip" | sha256sum --check
+          gh release create v2.6 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.6" --notes "SNES · Бирюзовые конусы света и янтарные лампы в трёх секциях SERVICE. Видео прохождения в 60 FPS. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
