@@ -1,6 +1,12 @@
-# Machine Awakening · 2.7
+# Machine Awakening · 2.8
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.7/machine-awakening-v2.7.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.8/machine-awakening-v2.8.sfc) · [Проверки](RELEASE.md)
+
+## Энергия · 2.8
+
+[Видео со звуком крупным планом](https://github.com/SergeyNash/Machine-Awakening/releases/download/v2.8/signal-v2.8.mp4) · [Сравнение с 2.7](screenshots/compare-v2.8.png)
+
+У первого пульта SERVICE в секции SIGNAL включите первую и третью клетки. Нажмите Y для прослушивания. На каждой заполненной доле одновременно с ударом вспыхивает импульс и пробегает по короткому проводу от окна к прессу. После применения кнопкой X он идёт по кабелю от напольного пульта. Пустая клетка оставляет провод тёмным. Две соседние заполненные клетки дают два отдельных импульса, даже если плита остаётся внизу.
 
 ## Анимация SERVICE · 2.7
 

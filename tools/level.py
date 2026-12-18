@@ -260,7 +260,7 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 9, 18, 'START TO PLAY', 1)
-        write(cells, 11, 24, 'PULSE V2-7', 1)
+        write(cells, 11, 24, 'PULSE V2-8', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 7, 20, 'Y MIX AFTER LEVEL 1')
     return cells
@@ -372,7 +372,7 @@ def editor(i, hint=0):
                                       for c in row) for row in glyph])
     if i == 1:
         for x in range(19,ROOMS[i-1].press//8):
-            cells[9][x]=art(['00000000']*3+['cccccccc']*2+['00000000']*3)
+            cells[9][x]=art(['00000000']*3+['44444444']*2+['00000000']*3)
         cells[9][ROOMS[i-1].press//8]=art(['000cc000','00cccc00','0cc11cc0','cc1111cc','cc1111cc','0cc11cc0','00cccc00','000cc000'])
     return struct.pack('<1024H', *(v | 0x2000 for row in cells for v in row))
 
@@ -414,7 +414,7 @@ def generate(tile, palette):
     # The amber route signs need opaque lettering over the inspection lamps.
     assert len(FONT) == 39
     signs = lettering(tile, '1')[39*32:]
-    Path("build/steel.bin").write_bytes(palette(service.STEEL) + service.press(tile) + signs + atmosphere.effects(tile, palette))
+    Path("build/steel.bin").write_bytes(palette(service.STEEL) + service.press(tile) + signs + atmosphere.effects(tile, palette) + service.signal(tile, palette))
     asm.append('.section "steel" superfree\nsteel:\n.incbin "build/steel.bin"\n.ends')
     header.append("extern u8 steel;")
     # The title can use the space occupied by editor pages during gameplay.

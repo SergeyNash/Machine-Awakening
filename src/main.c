@@ -41,7 +41,7 @@ static s16 farDeck;
 static u16 tick, otherTick, room, phase;
 static s16 first, second, pitLeft, pitRight, deckY, deckWidth;
 static u8 tracks, walking, nodes;
-static u8 rotorTick;
+static u8 rotorTick, wireHit;
 static u16 farTick, delay;
 static u8 panelFlash;
 #define FAR_RIDE 3
@@ -96,6 +96,7 @@ static u8 hits(u8 r)
 
 static void rewindScore(void)
 {
+    wireHit = 0;
     beat = steps - 1;
     sub = BEAT - 1;
     bolts[0] = bolts[1] = bolts[2] = -160;
@@ -197,10 +198,16 @@ static void soundtrack(u8 arrangement)
     if (!room) return;
     active = room != COMPLETE && puzzle && (locked ? playing : configured);
     // Draft rows loop at the panel width. Saved lanes have eight bits.
-    if (!arrangement && !localScore()) return;
+    if (!arrangement && !localScore())
+    {
+        wireHit = 0;
+        return;
+    }
     if (active && !frameInBeat)
     {
         pos = bit[pulse & (steps-1)];
+        // Latch the same event as the audio. Mid-step edits affect the next pass.
+        if (room == 1) wireHit = notes[0] & pos;
         for (id = 0; id < rows; id++)
             if (notes[id] & pos)
                 instrument(route[room*3+id], 0xc0);
@@ -671,6 +678,9 @@ static void enterRoom(u16 next)
         dmaCopyVram(&steel+1856, 0x0d80, 256);
         dmaCopyVram(&steel+2112, 0x0e80, 256);
         dmaCopyVram(&steel+2368, 0x0f80, 256);
+        dmaCopyCGram(&steel+2624, 176, 32);
+        dmaCopyVram(&steel+2656, 0x0e00, 128);
+        dmaCopyVram(&steel+2784, 0x0f00, 128);
     }
     else if (room >= 1 && room <= 3)
     {
@@ -681,6 +691,8 @@ static void enterRoom(u16 next)
         dmaCopyVram(&robot_tiles+216*32, 0x0d80, 256);
         dmaCopyVram(&robot_tiles+232*32, 0x0e80, 256);
         dmaCopyVram(&robot_tiles+248*32, 0x0f80, 256);
+        dmaCopyVram(&robot_tiles+224*32, 0x0e00, 128);
+        dmaCopyVram(&robot_tiles+240*32, 0x0f00, 128);
     }
     bgSetMapPtr(0, 0x3000, SC_64x32);
     bgSetMapPtr(1, 0x5000, SC_32x32);
@@ -1047,6 +1059,50 @@ static void drawTraps(void)
                 oamSetVisible(144+i*4, OBJ_HIDE);
 }
 
+// The editor exposes a short lead on BG2. The world cable follows the
+// three bends in SERVICE's BG1 map. Both take one 26-frame step.
+static u8 wireX[BEAT] = {
+    51,51,51,51,51,61,72,82,93,103,114,124,135,145,155,
+    155,155,155,155,155,155,155,162,169,169,169
+};
+static u8 wireY[BEAT] = {
+    164,156,148,140,131,131,131,131,131,131,131,131,131,131,131,
+    122,113,104,95,86,77,67,67,67,67,67
+};
+
+static void drawSignal(void)
+{
+    u16 i;
+    s16 left;
+    u8 t;
+    // OAM 28..31 are unused in SIGNAL. Clip the trail at the left edge.
+    oamMemory[519] = 0;
+    if (!wireHit || (locked && !playing))
+    {
+        oamMemory[113] = oamMemory[117] = oamMemory[121] = oamMemory[125] = 240;
+        return;
+    }
+    for (i=112; i<128; i+=4)
+    {
+        if (frameInBeat < ((i-112)>>2))
+        {
+            oamMemory[i+1] = 240;
+            continue;
+        }
+        t = frameInBeat - ((i-112)>>2);
+        left = (locked ? 152 + (t<22 ? t*2 : 44) : wireX[t]) - camera - 7;
+        if (left<0)
+        {
+            oamMemory[i+1] = 240;
+            continue;
+        }
+        oamMemory[i] = left;
+        oamMemory[i+1] = (locked ? 75 : wireY[t])-7;
+        oamMemory[i+2] = i==112 ? 224 : 226;
+        oamMemory[i+3] = 0x36;
+    }
+}
+
 static void drawRoom(void)
 {
     s16 i;
@@ -1104,6 +1160,7 @@ static void drawRoom(void)
     if (locked)
         panel();
     oamSetVisible(0, OBJ_SHOW);
+    if (room==1) drawSignal();
     if (room<=3 && !locked) atmosphere();
     if (first)
         drawPress(4, first, leadTick);

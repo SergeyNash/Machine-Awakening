@@ -152,3 +152,24 @@ def press(tile):
                                         '1322223333222231','1111111111111111']
     return b''.join(tile([line[x:x+8] for line in sprite[y:y+8]])
                     for y in (0,8) for sprite in (head,stem) for x in (0,8))
+
+
+def signal(tile, palette):
+    """Two 16px sprites, a hot center and a smaller trail."""
+    colors = [(0,0,0),(1,9,13),(2,19,21),(3,31,26),(31,31,31)]
+    data = palette(colors)
+    for y0 in (0,8):
+        for size in (5,3):
+            rows = []
+            for y in range(y0,y0+8):
+                row = ''
+                for x in range(16):
+                    d = abs(x-7)+abs(y-7)
+                    c = min(4,max(0,size+1-d))
+                    if size==5 and d<=7 and (x==7 or y==7):
+                        c = max(c,2)
+                    row += str(c)
+                rows.append(row)
+            for x in (0,8):
+                data += tile([row[x:x+8] for row in rows])
+    return data
