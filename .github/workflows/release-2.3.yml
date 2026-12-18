@@ -1,0 +1,26 @@
+name: Publish Machine Awakening Beat Lab 2.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.3.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '8259da03e5fca84cfdb4c3be326fd8c945f1a780' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v2.3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 8259da03e5fca84cfdb4c3be326fd8c945f1a780
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v2.3.sfc
+          gh api "repos/$GH_REPO/contents/roms/$rom?ref=$SOURCE" --jq '.content' | base64 --decode > "$rom"
+          echo "c4492af9dec998a787a1552642af2560cea6f7a6d5e92ad0d2ab08f3a2344816  $rom" | sha256sum --check
+          clip=tour-v2.3.mp4
+          gh api "repos/$GH_REPO/contents/screenshots/$clip?ref=$SOURCE" --jq '.content' | base64 --decode > "$clip"
+          echo "d9b5da198eed74b276857df16be6b2e6423ad2f05f29cdc2dc10a8df7d177583  $clip" | sha256sum --check
+          gh release create v2.3 "$rom" "$clip" --target "$SOURCE" --title "Machine Awakening 2.3" --notes "SNES · Новые панорамы восьми цехов, анимированные вентиляторы и обновлённые детали робота. [Исходники](https://github.com/$GH_REPO/archive/$SOURCE.zip) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
