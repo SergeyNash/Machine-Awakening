@@ -41,6 +41,7 @@ static s16 farDeck;
 static u16 tick, otherTick, room, phase;
 static s16 first, second, pitLeft, pitRight, deckY, deckWidth;
 static u8 tracks, walking, nodes;
+static u8 rotorTick;
 static u16 farTick, delay;
 static u8 panelFlash;
 #define FAR_RIDE 3
@@ -623,6 +624,8 @@ static void enterRoom(u16 next)
     if (next && next < COMPLETE)
     {
         backdrop(bank >> 3);
+        rotorTick = 0;
+        dmaCopyVram(&rotors, 0x2fc0, 128);
         bgSetGfxPtr(2, 0x1000);
         bgSetMapPtr(2, 0x7400, SC_32x32);
         bgSetEnable(2);
@@ -1230,6 +1233,9 @@ int main(void)
         if (room && room != COMPLETE)
         {
             u16 phaseLight = frameInBeat >> 2;
+            // Update four shared tiles during VBlank, independently of the beat.
+            if (!paused && !(++rotorTick & 3))
+                dmaCopyVram(&rotors + ((rotorTick & 28) << 5), 0x2fc0, 128);
             if (phaseLight > 3)
                 phaseLight = 3;
             color = glow[(bank >> 1) + phaseLight];

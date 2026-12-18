@@ -27,4 +27,4 @@ build/pulse.it: tools/sound.py
 	python3 -B $<
 
 clean: cleanBuildRes cleanRom cleanAudio
-	rm -f build/art.inc build/pulse.it build/maps.inc build/level.h build/map*.bin build/hud*.bin build/far*.bin build/sky*.bin build/film*.bin build/title.bin
+	rm -f build/art.inc build/pulse.it build/maps.inc build/level.h build/map*.bin build/hud*.bin build/far*.bin build/sky*.bin build/film*.bin build/title.bin build/rotors.bin

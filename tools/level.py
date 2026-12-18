@@ -78,6 +78,9 @@ def layout(room, number):
     def metal(rows):
         return art(rows.split())
 
+    brace = metal('00000127 00001274 00012745 00127453 01274532 12745321 27453210 74532100')
+    collar = metal('71111111 75555555 73442333 71221111 72333333 73333333 71111111 70000000')
+    pipe = metal('77777777 22222222 55555555 44444444 33333333 22222222 11111111 77777777')
     rim = metal('77777777 55555555 33333333 22222222 77777777 34444443 33333333 77777777')
     rail = metal('66666665 55555554 34444443 22222222 17222271 17777771 13333331 77777777')
     vent = metal('11111111 73333337 77272727 77272727 77272727 77272727 71111117 77777777')
@@ -93,7 +96,7 @@ def layout(room, number):
     overhang = metal('11111111 17777771 17777771 17777771 17777771 17777771 77777777 00000000')
     for x in range(64):
         q = x%16
-        cells[4][x] = conduit if q not in (0,15) else bolt
+        cells[4][x] = pipe if q not in (0,7,8,15) else bolt
         cells[5][x] = (bolt,vent,vent,inset)[x%4] if q in (0,1,2,3,12,13,14,15) else cross
         cells[6][x] = rim
         cells[7][x] = overhang
@@ -104,6 +107,15 @@ def layout(room, number):
                 cells[y][x] = (bolt if y in (8,16,22) else post) | (0x4000 if q==15 else 0)
         if q in (1,14):
             cells[8][x] = strut | (0x4000 if q==14 else 0)
+        if q in (1,14):
+            flip = 0x4000 if q==14 else 0
+            cells[9][x] = brace | flip
+
+        if q in (0,15):
+            for y in (10,19):
+                cells[y][x] = collar | (0x4000 if q==15 else 0)
+        if q in (2,13):
+            cells[8][x] = brace | (0x4000 if q==13 else 0)
         if q in (5,10):
             cells[7][x] = lamp_end | (0x4000 if q==10 else 0)
         if 6<=q<=9:
@@ -212,6 +224,14 @@ def layout(room, number):
             write(cells, 3, 9, 'JUMP THE DARTS', 1)
         cells[21][50] = 100 | (7<<10)
         cells[22][50] = 100 | (7<<10)
+    # Keep vents clear of press markings, lift tracks and gaps.
+    for start in range(0,64,16):
+        for offset in (6,12,5,13):
+            x = start+offset
+            if cells[25][x:x+2]==[conduit]*2 and cells[26][x:x+2]==[rim]*2:
+                cells[25][x:x+2] = [252,253]
+                cells[26][x:x+2] = [254,255]
+                break
     return cells
 
 
@@ -237,7 +257,7 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 9, 18, 'START TO PLAY', 1)
-        write(cells, 11, 24, 'PULSE V2-2', 1)
+        write(cells, 11, 24, 'PULSE V2-3', 1)
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 7, 20, 'Y MIX AFTER LEVEL 1')
     return cells
@@ -354,6 +374,32 @@ def editor(i, hint=0):
     return struct.pack('<1024H', *(v | 0x2000 for row in cells for v in row))
 
 
+def rotors(tile, asm, header):
+    from math import atan2, hypot, pi
+    # Four contiguous 4bpp tiles at the end of the BG1 character page.
+    assert 102 + len(EXTRA) <= 252
+    frames = bytearray()
+    for phase in range(8):
+        rows = []
+        for y in range(16):
+            line = ''
+            for x in range(16):
+                u,v = x-7.5,y-7.5
+                d = hypot(u,v)
+                blade = int((atan2(v,u)/pi*16 + d*.65 - phase) % 8)
+                c = '1' if d>7.8 else '5' if d>6.8 and v<0 else '3' if d>6.8 else '7'
+                if d<6: c = '72234577'[blade]
+                if d<2: c = '5' if d<1 else '1'
+                line += c
+            rows.append(line)
+        for y in (0,8):
+            for x in (0,8):
+                frames.extend(tile([r[x:x+8] for r in rows[y:y+8]]))
+    Path('build/rotors.bin').write_bytes(frames)
+    asm.append('.section "rotors" superfree\nrotors:\n.incbin "build/rotors.bin"\n.ends')
+    header.append('extern u8 rotors;')
+
+
 def generate(tile, palette):
     maps = [screen(False)] + [layout(r, i) for i, r in enumerate(ROOMS, 1)] + [screen(True)]
     asm, header = [], []
@@ -420,5 +466,6 @@ def generate(tile, palette):
         counts = [n for _, n in lanes] + [0]*3
         header.append(f'    case {i}: rows = {len(lanes)}; need[0] = {counts[0]}; need[1] = {counts[1]}; need[2] = {counts[2]}; break;')
     header += ['    default: rows = 0;', '    }', '}']
+    rotors(tile, asm, header)
     Path('build/maps.inc').write_text('\n'.join(asm)+'\n')
     Path('build/level.h').write_text('\n'.join(header)+'\n')

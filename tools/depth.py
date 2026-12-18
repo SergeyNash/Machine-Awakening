@@ -1,5 +1,5 @@
 """Generate the Mode 1 BG3 skyline in 2bpp using three four-colour ramps."""
-from math import hypot, sin, pi
+from math import atan2, hypot, sin, pi
 from pathlib import Path
 from random import Random
 import struct
@@ -89,15 +89,6 @@ def scenery(zone):
                 rect(x+j,118,1,54,2,7)
             for _ in range(23):
                 dot(x+rng.randrange(14,60),rng.randrange(126,172),3,7)
-    if zone == 4:
-        for x in range(256):
-            for y in range(102,177,7):
-                dot(x,y+int(3*sin((x+y)/9)),3 if x%19<7 else 1)
-        for x in range(0,256,64):
-            rect(x,80,10,96,0,6)
-            rect(x+2,83,2,80,2,6)
-            rect(x-4,78,18,5,1,6)
-            rect(x+3,74,4,4,3,6)
     if zone == 5:
         for x in range(0,256,64):
             for y in range(62,150):
@@ -133,7 +124,7 @@ def scenery(zone):
                 if distance < 9+(y-56)//5 or (x+y)%2==0:
                     if y<84 or (x+y)%4==0:
                         px[y][x]=min(3,px[y][x]+1)
-    if zone in (0,3,4):
+    if zone in (0,3):
         # Paired stacks with ladders and beacon caps.
         for x,top in ((24,68),(216,81)):
             for y in range(top,145):
@@ -177,6 +168,106 @@ def scenery(zone):
                     dot(x,y,3,7)
                 if abs(y-106)<=1 and abs(dx)<31:
                     dot(x,y,3,7)
+    # A distinctive landmark on each 256-pixel parallax page.
+    if zone==0:
+        for i in range(60):
+            x,y=rng.randrange(256),rng.randrange(56,100)
+            if ramp[y//8][x//8]==5: dot(x,y,3)
+        for y in range(56,105):
+            for x in range(36,86):
+                d=hypot(x-60,y-81)
+                if d<21 and hypot(x-68,y-74)>17:
+                    dot(x,y,3 if d>19 or (x+2*y)%13 else 2)
+        for x in range(130,192):
+            y=84+(x-130)//4
+            if ramp[y//8][x//8]==5: dot(x,y,2)
+    if zone==1:
+        for x in range(0,256,64):
+            for u in range(-19,20):
+                cap=int((361-u*u)**.5)
+                for y in range(116-cap,117+cap):
+                    d=hypot(u,y-116)
+                    c=0 if d>18 else 2 if d>16 else 1 if d>14 else 0
+                    if d<13:
+                        c=1 if y<111+x//8 else 2
+                        if y==111+x//8 or (u+6)**2+(y-111)**2<6: c=3
+                    dot(x+32+u,y,c,6)
+            for u,v in ((-12,-12),(12,12),(-12,12),(12,-12)):
+                rect(x+31+u,115+v,2,2,3,6)
+    if zone==2:
+        for x in range(0,256,64):
+            for y in range(75,107):
+                w=4+(y-75)//4
+                for u in range(-w,w+1):
+                    c=3 if abs(u)<w-3 else 2
+                    if y<80+(u*7)%12: c=1
+                    dot(x+40+u,y,c,7)
+            for y in (80,87,94,101,108):
+                rect(x+24,y,33,2,0,7)
+                rect(x+25,y,31,1,1,7)
+    if zone==3:
+        for x in range(256):
+            y=121-x//8
+            for v in range(6):
+                px[y+v][x]=0 if v!=1 else 2
+            if x%32<3: rect(x,y+6,1,40,0,6)
+            if 44<x<113:
+                for v in range(9):
+                    px[y-9+v][x]=3 if v in (2,3,4) and x%8<5 else 0
+    if zone==4:
+        # Coastal ridges and reflected moonlight.
+        for x in range(256):
+            ridge=int(91+6*sin(x/14)+3*sin(x/5)+2*sin(x/3))
+            for y in range(56,145):
+                c=1 if y<85 else 2
+                d=hypot(x-73,y-82)
+                if d<20: c=3
+                if ridge<=y<106: c=0 if y>ridge+4 else 1
+                if y>=106:
+                    c=2 if y%5==1 or (x+int(5*sin(y)))%31<9 and y%3==0 else 1
+                    if abs(x-73+int(8*sin(y)))<rng.randrange(5,24) and y%3==0: c=3
+                dot(x,y,c)
+        for x in (13,169,231):
+            rect(x,77,6,36,0,6)
+            rect(x-2,76,10,3,1,6)
+            rect(x+1,71,4,5,3,6)
+            rect(x-1,70,8,2,0,6)
+    if zone==5:
+        for x in (0,64,128,192):
+            for y in range(72,143):
+                w=17-abs(y-107)//2
+                for u in range(1,w):
+                    if (u+2*y)%11==0: dot(x+32+u,y,2,7)
+                for sign in (-1,1):
+                    dot(x+32+sign*w,y,3 if sign<0 else 2,7)
+                    dot(x+32+sign*(w//2),y,2,7)
+            for u in range(18):
+                dot(x+15+u,107-u//3,3,7)
+                dot(x+32+u,101+u//3,2,7)
+    if zone==6:
+        for x in range(0,256,64):
+            for y in range(76,139):
+                for u in range(-31,32):
+                    d=hypot(u,y-107)
+                    if d>30: continue
+                    a=atan2(y-107,u)+d/44
+                    c=0 if d>29 else 2 if d>27 else 1 if d>24 else 0
+                    if d<23: c=(0,0,1,1,2,2,3,0)[int(8*(a+pi)*8/(2*pi))%8]
+                    if d<8: c=2 if d>6 else 0 if d>4 else 3
+                    dot(x+32+u,y,c,6)
+    if zone==7:
+        for x in range(256):
+            for y in range(58,150):
+                u,v=x%128-64,y-106
+                d=hypot(u,v)
+                a=atan2(v,u)+pi
+                if 22<d<43:
+                    c=2 if int(a*6/pi)%2 else 1
+                    if int(a*12/pi)%2 and d<33: c=0
+                    if d<24 or 34<d<36 or d>41: c=3
+                    if int(a*48/pi)%8==0: c=0
+                    dot(x,y,c,7)
+                if d<19: dot(x,y,3 if d<9 or d>17 else 1,6)
     # Catenaries, lattice gantry, near silhouettes.
     for x in range(256):
         for k in (0,5):
