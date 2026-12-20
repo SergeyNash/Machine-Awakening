@@ -153,6 +153,38 @@ def layout(room, number):
         cells[25][x] = (bolt,vent,vent,bolt,conduit,conduit,conduit,conduit)[x%8]
     cells[26] = [rim]*64
     cells[27] = [cross if x%4 else bolt for x in range(64)]
+    # Architectural silhouettes frame the landscape. Keep the floor and hazards intact.
+    if zone:
+        for x in range(64):
+            q=x%16
+            if q in (0,15) and zone in (3,4,5,6):
+                for y in range(10,23):
+                    cells[y][x]=95
+            if zone==1:
+                cells[5][x]=vent if q%4 else bolt
+                if q in (0,15):
+                    for y in range(11,19):
+                        cells[y][x]=collar if y%3==0 else post
+            if zone==2:
+                cells[5][x]=inset if q%4 else vent
+                if q in (3,12): cells[8][x]=cross
+            if zone==3:
+                cells[5][x]=strut if q%4 else lamp
+                cells[27][x]=pipe
+            if zone==4:
+                cells[5][x]=pipe if q%4 else collar
+                cells[7][x]=vent if q%4 else lamp
+            if zone==5:
+                cells[5][x]=brace | (0x4000 if q%2 else 0)
+                cells[27][x]=cross
+            if zone==6:
+                cells[5][x]=cross if q%4 else inset
+                cells[7][x]=bolt if q%4 else lamp
+            if zone==7:
+                cells[5][x]=lamp if q in (1,2,13,14) else vent
+                if q in (0,15):
+                    for y in range(10,23):
+                        cells[y][x]=inset if y%4 else bolt
     for x in range(room.left//8, room.right//8):
         for y in range(15, 28):
             cells[y][x] = 95 if y < 22 else 0
@@ -286,7 +318,7 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 10, 18, 'START ИГРАТЬ', 1)
-        write(cells, 13, 24, '2.9.1')
+        write(cells, 14, 24, '3.0')
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 5, 20, 'Y', 1)
         write(cells, 7, 20, 'СТУДИЯ ПОСЛЕ 1 УРОВНЯ')

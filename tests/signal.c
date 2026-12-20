@@ -29,7 +29,7 @@ static void checkWire(const void *p, unsigned w, unsigned h, size_t pitch){
 int main(int argc,char **argv){
     assert(argc==2 && strlen(argv[1])==4);
     pattern=argv[1];
-    static char data[524288];
+    static char data[1048576];
     FILE *f=fopen("machine-awakening.sfc","rb");
     assert(f && fread(data,1,sizeof data,f)==sizeof data);
     fclose(f);

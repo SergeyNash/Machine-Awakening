@@ -41,7 +41,7 @@ static s16 farDeck;
 static u16 tick, otherTick, room, phase;
 static s16 first, second, pitLeft, pitRight, deckY, deckWidth;
 static u8 tracks, walking, nodes;
-static u8 rotorTick, wireHit;
+static u8 rotorTick, wireHit, cityHit;
 static u16 farTick, delay;
 static u8 panelFlash;
 #define FAR_RIDE 3
@@ -202,6 +202,15 @@ static void soundtrack(u8 arrangement)
     {
         wireHit = 0;
         return;
+    }
+    if (room > 3 && room < COMPLETE && !frameInBeat)
+    {
+        cityHit = 0;
+        if (active)
+        {
+            for (id = 0; id < rows; id++)
+                cityHit |= notes[id] & bit[pulse & (steps-1)];
+        }
     }
     if (active && !frameInBeat)
     {
@@ -684,6 +693,33 @@ static void scrollLights(u16 world)
     REG_HDMAEN = HDMA_CHANNEL3 | HDMA_CHANNEL4 | HDMA_CHANNEL5;
 }
 
+// Each landscape owns 33 palette frames and eight 64-byte strips.
+static u16 lightBase, motionBase, frameBase, train;
+static void cityFrame(void)
+{
+    u16 goal = 0;
+    if (finished) goal = 32;
+    else if (programmed || (locked && playing && (notes[0] || notes[1] || notes[2]))) goal = 16;
+    if (paused) return;
+    if (energy < goal) energy++;
+    else if (energy > goal) energy--;
+    dmaCopyCGram(&cityLight + lightBase + (energy<<5), 20, 24);
+    if (cityHit && puzzle && (locked ? playing : configured) && frameInBeat < 4)
+    {
+        setPaletteColor(31, RGB5(31,31,26));
+    }
+    if (bank == 24) train += energy ? 2 : 1;
+    // Alternate the background animation with the vent transfer.
+    if ((rotorTick & 3) == 2 && bank != 24)
+    {
+        dmaCopyVram(&cityFrames + frameBase + ((rotorTick & 28)<<7), 0x1ee0, 512);
+    }
+    if (!(rotorTick & 3))
+    {
+        dmaCopyVram(&cityMotion + motionBase + ((rotorTick & 28)<<4), 0x1fe0, 64);
+    }
+}
+
 static void enterRoom(u16 next)
 {
     setScreenOff();
@@ -691,6 +727,11 @@ static void enterRoom(u16 next)
     REG_CGWSEL = REG_CGADSUB = REG_WOBJSEL = 0;
     REG_COLDATA = 0xe0;
     loadMap(next);
+    // Keep instructions legible against moving highlights in every world.
+    if (next && next < COMPLETE)
+        dmaCopyVram(&steel+288, 0x2370, 39*32);
+    else
+        dmaCopyVram(&room_tiles+55*32, 0x2370, 39*32);
     // OBJ tiles 2..5 and 18..21 hold the press head and piston.
     if (next == 1)
     {
@@ -703,7 +744,6 @@ static void enterRoom(u16 next)
         dmaCopyCGram(&steel, 112, 32);
         dmaCopyVram(&steel+32, 0x0020, 128);
         dmaCopyVram(&steel+160, 0x0120, 128);
-        dmaCopyVram(&steel+288, 0x2370, 39*32);
         // Replace sprite slots 52..55 and 60..63 only during SERVICE.
         dmaCopyCGram(&steel+1536, 144, 64);
         dmaCopyVram(&steel+1600, 0x0c80, 256);
@@ -721,7 +761,6 @@ static void enterRoom(u16 next)
         dmaCopyVram(&robot_tiles+144*32, 0x0900, 256);
         dmaCopyVram(&robot_tiles+64, 0x0020, 128);
         dmaCopyVram(&robot_tiles+576, 0x0120, 128);
-        dmaCopyVram(&room_tiles+55*32, 0x2370, 39*32);
         dmaCopyVram(&robot_tiles+200*32, 0x0c80, 256);
         dmaCopyVram(&robot_tiles+216*32, 0x0d80, 256);
         dmaCopyVram(&robot_tiles+232*32, 0x0e80, 256);
@@ -758,10 +797,32 @@ static void enterRoom(u16 next)
             dmaCopyVram(&wake+2112, 0x0800, 256);
             dmaCopyVram(&wake+2368, 0x0900, 256);
         }
+        else
+        {
+            HDMATable16[0] = 87;
+            HDMATable16[3] = 64;
+            HDMATable16[6] = 73;
+            HDMATable16[9] = 0;
+            lightBase = ((bank>>3)-1)*1056;
+            motionBase = ((bank>>3)-1)<<9;
+            frameBase = ((bank>>3)-1)<<12;
+            train = energy = cityHit = 0;
+            if (bank == 24)
+            {
+                HDMATable16[0] = 109;
+                HDMATable16[3] = 25;
+                HDMATable16[6] = 17;
+                HDMATable16[9] = 73;
+                HDMATable16[12] = 0;
+            }
+            dmaCopyVram(&cityFrames + frameBase, 0x1ee0, 512);
+            dmaCopyCGram(&cityLight + lightBase, 20, 24);
+            dmaCopyVram(&cityMotion + motionBase, 0x1fe0, 64);
+        }
         rotorTick = 0;
         dmaCopyVram(&rotors, 0x2fc0, 128);
         bgSetGfxPtr(2, 0x1000);
-        bgSetMapPtr(2, 0x7400, next == 1 ? SC_64x32 : SC_32x32);
+        bgSetMapPtr(2, 0x7400, SC_64x32);
         bgSetEnable(2);
         section(next, 0);
         oamSet(0, x, y / SUBPIXELS, 3, 0, 0, 0, 0);
@@ -776,25 +837,10 @@ static void enterRoom(u16 next)
         room = next;
         tracks = puzzle = volley = 0;
     }
-    if (room <= 3 || room == 13)
+    if (room <= 3 || room == COMPLETE)
     {
         setPaletteColor(2, RGB5(4, 7, 11));
         setPaletteColor(4, RGB5(8, 12, 16));
-    }
-    else if (room <= 6 || room == 19)
-    {
-        setPaletteColor(2, RGB5(2, 8, 9));
-        setPaletteColor(4, RGB5(5, 15, 14));
-    }
-    else if (room <= 9)
-    {
-        setPaletteColor(2, RGB5(10, 6, 3));
-        setPaletteColor(4, RGB5(19, 11, 6));
-    }
-    else
-    {
-        setPaletteColor(2, RGB5(8, 3, 8));
-        setPaletteColor(4, RGB5(17, 7, 9));
     }
     setPaletteColor(14, RGB5(10,15,19));
     setPaletteColor(INDICATOR_COLOR, RGB5(29,13,3));
@@ -871,14 +917,25 @@ static void scrollLevel(void)
 
     bgSetMapPtr(0, 0x3000 + (world >> 8) * 1024, SC_64x32);
     bgSetScroll(0, world & 255, 0);
-    if (room && room <= 3)
+    if (room && room < COMPLETE)
     {
         // BG3 is two pages wide. The pause screen lives beyond both at 0x7c00.
         *(u16 *)(HDMATable16+1) = world >> 3;
         *(u16 *)(HDMATable16+4) = world >> 2;
         *(u16 *)(HDMATable16+7) = world >> 1;
+        if (bank == 24)
+        {
+            *(u16 *)(HDMATable16+4) = (world >> 2) - train;
+            *(u16 *)(HDMATable16+7) = world >> 2;
+            *(u16 *)(HDMATable16+10) = world >> 1;
+        }
+        else if (bank)
+        {
+            // Keep the crowns of the turbines and crystals attached.
+            *(u16 *)(HDMATable16+1) = world >> 2;
+        }
         setParallaxScrolling(2);
-        scrollLights(world);
+        if (room <= 3) scrollLights(world);
     }
     else
         bgSetScroll(2, (world >> 2) & 255, 0);
@@ -1502,7 +1559,7 @@ int main(void)
                 updateEnergy(phaseLight);
             else
             {
-                setPaletteColor(27, color);
+                cityFrame();
             }
             setPaletteColor(15, color);
             setPaletteColor(INDICATOR_COLOR, ((puzzle && configured) || (partIndex == 2 && powered)) ? RGB5(9,28,19) : RGB5(29,13,3));
