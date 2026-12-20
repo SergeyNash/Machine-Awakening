@@ -1,0 +1,27 @@
+name: Publish Machine Awakening Beat Lab 3.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.0.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '90577144c44ff5bd75852f8cc44ebed6d9c19a0c' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the tested ROM and attach it to v3.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 90577144c44ff5bd75852f8cc44ebed6d9c19a0c
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.0.sfc
+          clip=worlds-v3.0.mp4
+          for path in "roms/$rom" "screenshots/$clip"; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/$path?ref=$SOURCE" > "$(basename "$path")"
+          done
+          echo "8ab9424ade24639aac338b0e4fdec246f535670c9f2fb79be44b92979ee51565  $rom" | sha256sum --check
+          echo "ced98645f3fc6eb881cc8790940da39d00b9fcf680561915495ea8c845dd792f  $clip" | sha256sum --check
+          gh release create v3.0 "$rom" "$clip" --target "$SOURCE" --title "Пробуждение машины 3.0" --notes "SNES · Восемь миров. Свет и движение механизмов откликаются на ритм игрока. [Кадры](https://github.com/$GH_REPO/blob/$SOURCE/screenshots/worlds-v3.0.png) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
