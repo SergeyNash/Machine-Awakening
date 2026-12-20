@@ -4,3 +4,8 @@
 .include "build/art.inc"
 .ends
 .include "build/maps.inc"
+
+.section "heroFrames" superfree
+heroFrames:
+.incbin "build/hero.bin"
+.ends

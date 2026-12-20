@@ -22,6 +22,9 @@ static void checkWire(const void *p, unsigned w, unsigned h, size_t pitch){
     const uint16_t *row=(const uint16_t*)((const char*)p+pitch*v);
     int hit=pattern[step]=='1';
     assert((row[u]==0xffff)==hit);
+    // The ear lights for the six frames of a nod, on the very same onset.
+    const uint16_t *ear=(const uint16_t*)((const char*)p+pitch*181);
+    assert((ear[27]==0x5fff)==(hit && t<6));
     if(preview) assert(cursor==step);
     checked++;
 }

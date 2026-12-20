@@ -2,6 +2,7 @@
 // Optional CAPTURE=1 writes service.raw and service.pcm from frame 140.
 #define main sync_test
 #include "sync.c"
+#include "../build/hero.h"
 #undef main
 static FILE *movie,*audio;
 static void capture(const void *p,unsigned w,unsigned h,size_t pitch){
@@ -55,6 +56,9 @@ int main(void){
     };
     int index=0,seen=0,extended=getenv("AWAKEN")!=NULL;
     int energy=symbol("energy");
+    int shown=symbol("shownPose"),seenPoses=0;
+    FILE *trace=getenv("TRACE")?fopen("hero.csv","w"):NULL;
+    int px=symbol("x"),py=symbol("y"),camera=symbol("camera");
     static const int preview[][2]={
         {520,512}, {521,0}, {555,512}, {556,0}, {600,256}, {601,0},
         {645,2}, {646,0}, {670,1}, {671,0}, {690,128}, {691,0},
@@ -68,6 +72,12 @@ int main(void){
         retro_run();
         if(frames<250)continue;
         assert(!ram[recovery]);
+        if(ram[room]==4){seen |= 1<<4; break;} // New room invalidates the OBJ cache.
+        assert(ram[shown]<=HERO_START);
+        seenPoses |= 1<<ram[shown];
+        if(trace) fprintf(trace,"%d,%d,%d,%d\n",frames,
+            (int16_t)(ram[px]+256*ram[px+1]-ram[camera]-256*ram[camera+1]),
+            (ram[py]+256*ram[py+1])/8,ram[shown]);
         assert(ram[room]>=1 && ram[room]<=4);
         if(frames==255 || frames==390) assert(ram[energy]==0);
         if(frames==480) assert(ram[energy]==16);
@@ -76,9 +86,11 @@ int main(void){
         if(frames==790 || frames==1160 || frames==1690) assert(ram[energy]==16);
         if(frames==1722 || frames==1880) assert(ram[energy]==32);
         seen |= 1<<ram[room];
-        if(ram[room]==4)break;
     }
     assert(seen==30);
+    if(trace) fclose(trace);
+    for(int pose=HERO_RUN0;pose<=HERO_NOD;pose++) assert(seenPoses & (1<<pose));
+    if(extended) assert(seenPoses & (1<<HERO_START));
     puts("PASS SERVICE to REACTOR");
     retro_unload_game();
     retro_deinit();

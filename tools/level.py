@@ -318,7 +318,7 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 10, 18, 'START ИГРАТЬ', 1)
-        write(cells, 14, 24, '3.0')
+        write(cells, 14, 24, '3.1')
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 5, 20, 'Y', 1)
         write(cells, 7, 20, 'СТУДИЯ ПОСЛЕ 1 УРОВНЯ')

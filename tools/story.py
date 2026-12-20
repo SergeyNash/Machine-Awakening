@@ -47,11 +47,11 @@ def generate(tile, palette, robot, glyphs):
                                 box(128-4*len(s)+8*n+k+1,y+j,1,1,c)
 
             def bot(x,y,z):
-                for j,row in enumerate(robot):
+                pose = 'edit' if scene==4 else ('blink' if f==3 else 'idle')
+                for j,row in enumerate(robot[pose]):
                     for i,p in enumerate(row):
-                        if p!='.':
-                            ink=[0,0,2,4,5,6,7,10][int(p)]
-                            if p=='7' and f==3 and j==4: ink=1
+                        if p!='0':
+                            ink=[0,0,2,4,5,6,7,10,8,9,9,1,3,7,11,11][int(p,16)]
                             box(x+i*z,y+j*z,z,z,ink)
 
             box(0,24,256,104,2)

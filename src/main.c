@@ -1,4 +1,8 @@
 #include <snes.h>
+#include "build/hero.h"
+
+extern u8 heroFrames;
+static u8 heroPose, shownPose, strideTime, idleTime, landing, airborne, salute;
 
 extern u8 room_tiles, room_tiles_end, room_palette;
 extern u8 SOUNDBANK__;
@@ -500,6 +504,8 @@ static void spawn(s16 start)
     speed = 0;
     support = GROUND;
     grace = buffer = facingLeft = recovery = 0;
+    heroPose = HERO_IDLE;
+    strideTime = idleTime = landing = airborne = salute = 0;
 }
 
 static s16 travel(u16 time);
@@ -825,6 +831,7 @@ static void enterRoom(u16 next)
         bgSetMapPtr(2, 0x7400, SC_64x32);
         bgSetEnable(2);
         section(next, 0);
+        shownPose = 255;
         oamSet(0, x, y / SUBPIXELS, 3, 0, 0, 0, 0);
         oamSetEx(0, OBJ_SMALL, OBJ_SHOW);
     }
@@ -1204,6 +1211,62 @@ static void drawSignal(void)
     }
 }
 
+// Upload only the four OBJ tiles of the hero. The lower pair is one row
+// (16 tiles) below the upper pair in SNES sprite memory.
+static void showHero(void)
+{
+    u16 offset = heroPose << 7;
+    dmaCopyVram(&heroFrames + offset, 0x0000, 64);
+    dmaCopyVram(&heroFrames + offset + 64, 0x0100, 64);
+    shownPose = heroPose;
+}
+
+static u8 animateHero(void)
+{
+    // Same latched onset as the press cable and the city strip. A mid-beat
+    // edit must not cause a second nod or turn a rest into a hit.
+    u8 hit = puzzle && frameInBeat < 6 && (room == 1 ? wireHit : cityHit);
+    if (locked)
+    {
+        if (!playing) return HERO_EDIT;
+        return hit ? HERO_NOD : HERO_LISTEN;
+    }
+    if (!support)
+    {
+        airborne = 1;
+        if (speed < -9) return HERO_RISE;
+        if (speed <= 9) return HERO_HANG;
+        return HERO_FALL;
+    }
+    if (airborne)
+    {
+        airborne = 0;
+        landing = 4;
+    }
+    if (landing)
+    {
+        landing--;
+        return HERO_LAND;
+    }
+    if (salute)
+    {
+        salute--;
+        if (!walking) return HERO_START;
+    }
+    if (walking)
+    {
+        idleTime = 0;
+        if (++strideTime >= 18) strideTime = 0;
+        return HERO_RUN0 + strideTime / 3;
+    }
+    strideTime = 0;
+    idleTime++;
+    if (configured && hit) return HERO_PULSE;
+    if (idleTime >= 150 && idleTime < 156) return HERO_BLINK;
+    if (idleTime >= 210 && idleTime < 242) return HERO_LOOK;
+    return HERO_IDLE;
+}
+
 static void drawRoom(void)
 {
     s16 i;
@@ -1290,12 +1353,8 @@ static void drawRoom(void)
     drawTraps();
     if (recovery)
         pose = 6;
-    else if (!support)
-        pose = speed < 0 ? 12 : 66;
-    else if (walking)
-        pose = (tick & 4) ? ((tick & 8) ? 10 : 172) : ((tick & 8) ? 64 : 0);
-    else if (!walking && tick >= 152)
-        pose = 174;
+    else
+        heroPose = animateHero();
     if (x + 16 <= camera)
         oamSetVisible(0, OBJ_HIDE);
     else
@@ -1549,6 +1608,7 @@ int main(void)
         if (room && room != COMPLETE)
         {
             u16 phaseLight = frameInBeat >> 2;
+            if (heroPose != shownPose) showHero();
             // Update four shared tiles during VBlank, independently of the beat.
             if (!paused && (room>3 || energy) && !(++rotorTick & 3))
                 dmaCopyVram(&rotors + ((rotorTick & 28) << 5), 0x2fc0, 128);
@@ -1702,6 +1762,7 @@ int main(void)
         if (!powered && (!puzzle || configured) && (pressed & KEY_Y) && support == GROUND && x >= 414 && x <= 448)
         {
             finished = 1;
+            salute = 24;
             nodes++;
             powered = 1;
             spcEffect(4, 3, 0xc8);

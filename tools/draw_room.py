@@ -2,6 +2,7 @@
 
 import level
 import story
+import hero
 import struct
 import sys
 from pathlib import Path
@@ -16,12 +17,6 @@ ROBOT_PALETTE = [
     (0, 0, 0), (1, 2, 5), (6, 12, 16), (11, 20, 23), (20, 27, 28),
     (30, 30, 26), (24, 17, 4), (4, 29, 24), (31, 18, 3), (18, 8, 1), (31, 6, 2),
     (3, 6, 11), (11, 12, 18), (30, 18, 5), (31, 26, 13), (11, 31, 31),
-]
-ROBOT = [
-    ".........11.....", "....11111661....", "...1555544441...", "..155444111111..",
-    "..164311557771..", "..164211777731..", "..123454111111..", "...1112333321...",
-    "..145311111341..", "..143145761331..", "..121134431121..", "..151122221151..",
-    "...1143113411...", "....13311331....", "...1443113441...", "...1111111111...",
 ]
 WALL, PANEL, PIPE, FLOOR, STRIPES, GRATE, COLUMN, LIGHT, DOOR, RIM = range(10)
 
@@ -87,9 +82,8 @@ def background_tiles():
 
 def robot_tiles():
     # A 16x16 SNES sprite reads the bottom pair one 16-tile row later.
-    pixels = [row.replace(".", "0") for row in ROBOT]
-    # Enamel over a steel chassis, with an amber service beacon.
-    pixels = [r.replace('6','d') for r in pixels]
+    pixels = hero.FRAMES['idle']
+    reserved = ['0'*16]*16
     head = ["1111111111111111","c44444444444444c","3232223333222323",
             "2b512b1111b215b2","2b112b3333b211b2","1111111111111111"]
     for row in range(6):
@@ -104,20 +98,6 @@ def robot_tiles():
                 "1b51b111111b15b1", "1b21b377773b12b1", "11111b2222b11111",
                 "01c3211111123c10", "0011100000011100"] + ["0" * 16] * 8
 
-    def pose(body, bob=False):
-        helmet = pixels[:8]
-        if bob:
-            helmet = ["0"*16] + helmet[:7]
-        return helmet + body.split()
-
-    stride = pose("""0014511111134100 0143114576133110 0151123443111510 0011132222111100
-                     0001431113410000 0013311001331000 0153310001344100 0011100001111100""", True)
-    leap = pose("""0154111111114510 0133145776133310 0011123443111100 0000132222100000
-                   0001431113441000 0013311001111000 0015510000000000 0001100000000000""")
-    fall = pose("""0151111111115100 0143145776143100 0013123443131000 0001122222110000
-                   0001431113410000 0001331013310000 0001541014510000 0001111011110000""")
-    pass_leg = pose("""0014311111131100 0013314576145100 0001123443133100 0000122222115100
-                       0000143134111000 0000133311000000 0000144410000000 0000111110000000""")
     dart = ["0"*16]*4 + [
         "0000080000000000", "0000880000000008", "0008580000000088",
         "0085555555555558", "0885555555555558", "0008580000000088",
@@ -129,12 +109,12 @@ def robot_tiles():
     lock = ["1881188118811881" if i%4 < 2 else "8118811881188118" for i in range(16)]
     graphics = bytearray(256 * 32)
     amber = [row.replace("7", "8") for row in platform]
-    sprites = (pixels, head, shaft, sparks, platform, stride, leap, amber,
+    sprites = (pixels, head, shaft, sparks, platform, reserved, reserved, amber,
                dart, hatch, warning, lock)
     for edge, fill in [('3','1'),('5','7'),('8','1'),('8','7'),('7','7'),('a','a')]:
         line = '0'+edge*14+'0'
         sprites += (['0'*16, line, line]+['0'+edge*2+fill*10+edge*2+'0']*10+[line,line,'0'*16],)
-    sprites = sprites[:16] + (pass_leg, fall)
+    sprites = sprites[:16] + (reserved, reserved)
     sprites += (['8888888888888888']*3+['0'*16]*13,)
     for mask in range(8):
         mini = []
@@ -155,16 +135,13 @@ def robot_tiles():
         line = edge*10+'0'*6
         sprites += (['0'*16]*2+[line]+[edge+fill*8+edge+'0'*6]*8+[line]+['0'*16]*4,)
     sprites += (['8'*10+'0'*6]*2+['0'*16]*14,)
-    # Slots 44-47: impact flecks, pressure vapour and a second run pose.
+    # Slots 44-47: impact flecks, pressure vapour and reserved slots.
     flash = [''.join('5' if (x,y) in ((3,8),(10,4),(12,11)) else
                      '8' if (x,y) in ((4,9),(9,5),(11,12),(7,13),(2,6)) else '0'
                      for x in range(16)) for y in range(16)]
     vapour = [''.join('4' if (x-6)**2+(y-8)**2<32 and (x+3*y)%5==0 else '0'
                       for x in range(16)) for y in range(16)]
-    run = pose("""0001111111145100 0014314576133100 0013312343115100 0015112222111000
-                  0001134111341000 0001331000133100 0014431000153100 0011111000011000""", True)
-    blink = pixels[:4]+['001d421111111100','001d421177777100']+pixels[6:]
-    sprites += (flash, vapour, run, blink)
+    sprites += (flash, vapour, reserved, reserved)
     # Slots 48-51: belt tread with a moving chevron.
     for offset in range(0,8,2):
         belt = ['5555555555555555']
@@ -213,7 +190,8 @@ def main():
     output = Path(sys.argv[1])
     output.parent.mkdir(parents=True, exist_ok=True)
     level.generate(tile, palette)
-    story.generate(tile, palette, ROBOT, level.GLYPHS)
+    hero.generate(tile)
+    story.generate(tile, palette, hero.FRAMES, level.GLYPHS)
     sections = [
         ("room_tiles", background_tiles()),
         ("room_palette", palette(ROOM_PALETTE)),
