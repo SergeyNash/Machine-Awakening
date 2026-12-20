@@ -1,0 +1,30 @@
+name: Publish Machine Awakening Beat Lab 3.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.1.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'd0574185617bb60489f2af388c410275fb37eb09' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d0574185617bb60489f2af388c410275fb37eb09
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: d0574185617bb60489f2af388c410275fb37eb09
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.1.sfc
+          clip=hero-v3.1.mp4
+          cp "roms/$rom" "$rom"
+          cp "screenshots/$clip" "$clip"
+          echo "ca3cb8fca822cbb1cff65e8278dc08500f53138b1de47a6b0d55c4fea0dd4e24  $rom" | sha256sum --check
+          echo "c232676ee0fe2ed9e5fea88fb67cee3a0a45359814887ef40c1858cc6e1a50fe  $clip" | sha256sum --check
+          gh release create v3.1 "$rom" "$clip" --target "$SOURCE" --title "Пробуждение машины 3.1" --notes "SNES · Новый герой. Робот кивает в такт заданному ритму. В видео можно сравнить обе версии на одинаковом маршруте. [Кадры](https://github.com/$GH_REPO/blob/$SOURCE/screenshots/hero-v3.1.png) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
