@@ -7,6 +7,7 @@ static u16 lastOrbit;
 static u8 crosses(s16 left,s16 width);
 static void catchDeck(s16 previous,s16 left,s16 oldTop,s16 top,u8 ride);
 #include "mill.h"
+#include "shaft.h"
 
 static void resetTunnel(void)
 {
@@ -27,6 +28,7 @@ static void tunnelStep(void)
     if (tick>=80 && tick<108) boxY=176;
     if (tick>=108 && tick<140) boxY=176-(tick-108)*3;
 
+    if (course>=5) { shaftStep(); return; }
     if (course>=3) { millStep(); return; }
     // The pair descends, squeezes together and retracts above the path.
     gateY=72;
@@ -68,6 +70,7 @@ static u8 crosses(s16 left,s16 width)
 
 static u8 tunnelFloor(void)
 {
+    if (course>=5) { return shaftFloor(); }
     if (course>=3) return x+3<128 || x+13>(partIndex==2?248:288);
     if (partIndex==1) return x+3<352 || x+13>448;
     if (partIndex==2) return (x+3<112 || x+13>248) && (x+3<304 || x+13>432);
@@ -89,6 +92,7 @@ static void catchDeck(s16 previous,s16 left,s16 oldTop,s16 top,u8 ride)
 static void tunnelLand(s16 previous)
 {
     u16 i;
+    if (course>=5) { shaftLand(previous); return; }
     if (course>=3) { millLand(previous); return; }
     if (partIndex==1)
     {
@@ -117,6 +121,7 @@ static void tunnelLand(s16 previous)
 static u8 tunnelHit(void)
 {
     s16 top=y/8,feet=top+15;
+    if (course>=5) { return shaftHit(); }
     if (course>=3) return millHit();
     if (!partIndex)
     {
@@ -139,6 +144,7 @@ static void tunnelDraw(void)
     s16 off=-(s16)(partIndex<<9);
     s16 left;
     u16 frame=(tick>>2)&3;
+    if (course>=5) { shaftDraw(); return; }
     if (course>=3) { millDraw(); return; }
     // Allocate sequentially. The screen may straddle two sections.
 #define PIECE(X,Y,T) { part(id,off+(X),Y,T); id+=4; }

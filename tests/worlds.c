@@ -24,6 +24,7 @@ static int symbol(char *name){
     abort();
 }
 #include "mill.h"
+#include "shaft.h"
 int main(int argc,char **argv){
     int levels=argc>1?atoi(argv[1]):1;
     assert(levels>=0 && levels<8);
@@ -111,6 +112,18 @@ int main(int argc,char **argv){
             retro_run();
         }
         assert(ram[energy]==32);
+        if(levels==2 && getenv("CHECK_SHAFT")){
+            unsigned char before[24];
+            // The fixture skips the foundry puzzle and its timed exit.
+            ram[symbol("puzzle")]=0;
+            ram[symbol("volley")]=0;ram[symbol("recovery")]=0;ram[symbol("powered")]=1;
+            ram[symbol("doorOpen")]=1;ram[x]=216;ram[x+1]=1;
+            memcpy(before,ram+symbol("mix"),24);
+            keys=128;
+            for(int j=0;j<600 && !ram[symbol("course")];j++) retro_run();
+            crossShaft(ram,1);
+            assert(!memcmp(before,ram+symbol("mix"),24));
+        }
         if(levels==1 && getenv("CHECK_MILL")){
             keys=128;
             for(int j=0;j<600 && !ram[symbol("course")];j++) retro_run();
