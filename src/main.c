@@ -803,13 +803,30 @@ static void enterRoom(u16 next)
         {
             u16 k;
             bank=16;
+            // Each route has three map/HUD pairs, an OBJ atlas and a completion HUD.
             for (k=0;k<3;k++)
             {
-                dmaCopyVram(&tunnel+k*6144,0x3000+k*2048,4096);
-                dmaCopyVram(&tunnel+k*6144+4096,0x5000+k*1024,2048);
+                if (course>=3)
+                {
+                    dmaCopyVram(&mill+k*6144,0x3000+k*2048,4096);
+                    dmaCopyVram(&mill+k*6144+4096,0x5000+k*1024,2048);
+                }
+                else
+                {
+                    dmaCopyVram(&tunnel+k*6144,0x3000+k*2048,4096);
+                    dmaCopyVram(&tunnel+k*6144+4096,0x5000+k*1024,2048);
+                }
             }
-            dmaCopyVram(&tunnel+18432,0x0400,3072);
-            dmaCopyVram(&tunnel+21504,0x6000,2048);
+            if (course>=3)
+            {
+                dmaCopyVram(&mill+18432,0x0400,3072);
+                dmaCopyVram(&mill+21504,0x6000,2048);
+            }
+            else
+            {
+                dmaCopyVram(&tunnel+18432,0x0400,3072);
+                dmaCopyVram(&tunnel+21504,0x6000,2048);
+            }
             resetTunnel();
         }
         backdrop(bank >> 3);
@@ -917,9 +934,9 @@ static void choose(u16 keys)
         selected = selected == last ? 0 : selected+1;
     for (i = 0; i < 8; i++)
         part(128+4*i, 64+i*16, 104, i == selected ? 46 : (i <= last ? 42 : 40));
-    if (keys & KEY_B)
+    if (keys & (KEY_A | KEY_B))
     {
-        nextCourse=1;
+        nextCourse=(keys & KEY_A)?3:1;
         enterRoom(4);
     }
     else if ((keys & KEY_X) && archive[2])
@@ -1570,6 +1587,7 @@ static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
         speed = -45;
         grace = buffer = 0;
     }
+    if (course>=3) millForce();
     y += speed;
     speed += 3;
     support = AIR;
@@ -1714,7 +1732,7 @@ int main(void)
             if (clearTime==52) spcEffect(6,14,0x98);
             if (clearTime==39) spcEffect(8,14,0x98);
             if (!--clearTime || (pressed & KEY_START))
-                enterRoom(course==1 ? 0 : 4);
+                enterRoom(course==4 ? 7 : (course==2 ? 4 : 0));
             continue;
         }
         if (!locked && (pressed & KEY_START))
@@ -1836,7 +1854,8 @@ int main(void)
             if (room==3) nextCourse=2;
             if (room == 6 || room == 12 || room == 18 || room == 24)
                 film(room / 6);
-            enterRoom(room + 1);
+            if (room==6) nextCourse=4;
+            enterRoom(nextCourse ? 4 : room + 1);
             continue;
         }
         drawRoom();

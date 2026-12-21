@@ -319,8 +319,8 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 10, 18, 'START ИГРАТЬ', 1)
-        write(cells, 12, 22, 'A ПОЛОСА', 1)
-        write(cells, 14, 24, '3.3')
+        write(cells, 6, 22, 'A ПОЛОСА    B ЛИНИЯ', 1)
+        write(cells, 14, 24, '3.4')
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 5, 20, 'Y', 1)
         write(cells, 7, 20, 'СТУДИЯ ПОСЛЕ 1 УРОВНЯ')
@@ -470,6 +470,8 @@ def generate(tile, palette):
     asm, header = [], []
     import course
     course.generate(layout,write,Room,tile,asm,header)
+    import mill
+    mill.generate(layout,write,Room,tile,asm,header)
     title.generate(maps[0], GLYPHS, tile, palette, asm, header)
     depth.generate(asm,header)
     lighting.generate(asm,header)

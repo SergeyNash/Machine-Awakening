@@ -23,6 +23,7 @@ static int symbol(char *name){
         }
     abort();
 }
+#include "mill.h"
 int main(int argc,char **argv){
     int levels=argc>1?atoi(argv[1]):1;
     assert(levels>=0 && levels<8);
@@ -110,6 +111,11 @@ int main(int argc,char **argv){
             retro_run();
         }
         assert(ram[energy]==32);
+        if(levels==1 && getenv("CHECK_MILL")){
+            keys=128;
+            for(int j=0;j<600 && !ram[symbol("course")];j++) retro_run();
+            crossMill(ram,1);
+        }
     }
     retro_unload_game();
     retro_deinit();
