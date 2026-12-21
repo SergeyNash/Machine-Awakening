@@ -68,7 +68,16 @@ int main(void){
         {705,128}, {706,0}, {730,1}, {731,0}, {1703,0}, {1911,128},
         {2100,0}
     };
-    int extra=0;
+    // Check the actual nine-bit X in the SNES sprite shadow table.
+    unsigned addr=0,oam=0;char line[256],name[128];
+    FILE *symbols=fopen("machine-awakening.sym","r");
+    assert(symbols);
+    while(fgets(line,sizeof line,symbols))
+        if(sscanf(line,"%x %127s",&addr,name)==2 && !strcmp(name,"oamMemory"))
+            oam=addr-0x7e0000;
+    fclose(symbols);
+    assert(oam && oam+544<131072);
+    int clipped=0,extra=0;
     for(frames=0;frames<2100;frames++){
         if(frames==inputs[index][0]) keys=inputs[index++][1];
         if(extended && frames==preview[extra][0]) keys=preview[extra++][1];
@@ -78,6 +87,16 @@ int main(void){
         if(ram[room]==4){seen |= 1<<4; break;} // New room invalidates the OBJ cache.
         assert(ram[shown]<=HERO_START);
         seenPoses |= 1<<ram[shown];
+        if(ram[room]==1 && frames>900){
+            int scroll=ram[camera]+256*ram[camera+1];
+            for(int j=0;j<2;j++){
+                int left=176+j*16-scroll,id=4+j*4;
+                if(left<=-16 || left>=0)continue;
+                int high=(ram[oam+512+id/16]>>((id/4%4)*2))&1;
+                assert(ram[oam+id]+256*high==512+left);
+                clipped|=1<<j;
+            }
+        }
         if(trace) fprintf(trace,"%d,%d,%d,%d\n",frames,
             (int16_t)(ram[px]+256*ram[px+1]-ram[camera]-256*ram[camera+1]),
             (ram[py]+256*ram[py+1])/8,ram[shown]);
@@ -94,7 +113,7 @@ int main(void){
         if(frames==1722 || frames==1880) assert(ram[energy]==32);
         seen |= 1<<ram[room];
     }
-    assert(seen==30);
+    assert(seen==30 && clipped==3);
     if(trace) fclose(trace);
     for(int pose=HERO_RUN0;pose<=HERO_NOD;pose++) assert(seenPoses & (1<<pose));
     if(extended) assert(seenPoses & (1<<HERO_START));

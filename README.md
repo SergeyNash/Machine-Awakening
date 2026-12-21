@@ -1,6 +1,10 @@
-# Пробуждение машины · 3.9
+# Пробуждение машины · 3.9.1
 
-[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v3.9/machine-awakening-v3.9.sfc) · [Проверки](RELEASE.md)
+[Скачать для SNES](https://github.com/SergeyNash/Machine-Awakening/releases/download/v3.9.1/machine-awakening-v3.9.1.sfc) · [Проверки](RELEASE.md)
+
+## Прокрутка · 3.9.1
+
+Исправлено мерцание частей механизмов и эффектов справа при их уходе за левый край. [Сравнение одинаковых кадров](screenshots/edges-v3.9.1.png) — слева версия 3.9, справа 3.9.1.
 
 ## Семь новых маршрутов · 3.9
 

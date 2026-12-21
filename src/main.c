@@ -1090,7 +1090,8 @@ static void scrollLevel(void)
         bgSetMapPtr(1, (locked ? 0x6000 : 0x5000) + partIndex * 1024, SC_32x32);
 }
 
-// Hide off-screen sprites before their nine-bit hardware coordinates wrap.
+// OBJ_SHOW clears the high X bit. Write position last so x=-15..-1
+// remains on the left instead of wrapping to pixels 241..255 on the right.
 static void part(u16 id, s16 worldX, u16 screenY, u16 tile)
 {
     s16 left = worldX - camera;
@@ -1099,8 +1100,8 @@ static void part(u16 id, s16 worldX, u16 screenY, u16 tile)
         oamSetVisible(id, OBJ_HIDE);
         return;
     }
-    oamSet(id, left & 511, screenY, (locked && id < 160) ? 2 : 3, 0, 0, tile, 0);
     oamSetEx(id, OBJ_SMALL, OBJ_SHOW);
+    oamSet(id, left & 511, screenY, (locked && id < 160) ? 2 : 3, 0, 0, tile, 0);
 }
 
 #include "course.h"
@@ -1114,8 +1115,8 @@ static void mote(u16 id, s16 left, u16 top, u16 tile, u8 palette)
         oamSetVisible(id, OBJ_HIDE);
         return;
     }
-    oamSet(id, left & 511, top, 1, 0, 0, tile, palette);
     oamSetEx(id, OBJ_SMALL, OBJ_SHOW);
+    oamSet(id, left & 511, top, 1, 0, 0, tile, palette);
 }
 
 static void atmosphere(void)
