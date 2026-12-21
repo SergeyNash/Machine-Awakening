@@ -1,0 +1,27 @@
+name: Publish Machine Awakening Beat Lab 4.2.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-4.2.1.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '07527ba56106262d154e5b63b0137a2a7fffc71b' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 07527ba56106262d154e5b63b0137a2a7fffc71b
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v4.2.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 07527ba56106262d154e5b63b0137a2a7fffc71b
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v4.2.1.sfc
+          cp "roms/$rom" "$rom"
+          echo "5a742499dd63cc6f18d2b534c6bd1e2adf865d70c40678207f032223c517ec3d  $rom" | sha256sum --check
+          gh release create v4.2.1 "$rom" screenshots/rhythm-v4.2.1.png --target "$SOURCE" --title "Пробуждение машины 4.2.1" --notes "Убраны собираемые предметы и их счётчики. Настройки пультов и контрольные точки сохранены."
