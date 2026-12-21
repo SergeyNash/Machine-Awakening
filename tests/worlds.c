@@ -77,12 +77,15 @@ int main(int argc,char **argv){
     int film=getenv("FILM")!=NULL;
     if(film && !levels){
         movie=fopen("film0.raw","wb");
-        for(frames=0;frames<660;frames++){
-            keys=frames==180?8:0;
+        audio=fopen("film0.pcm","wb");
+        int skip=getenv("SKIP")?atoi(getenv("SKIP")):0;
+        for(frames=0;frames<(skip?skip+90:1510);frames++){
+            keys=(frames==180 || (skip && frames==skip))?8:0;
+            if(!skip && frames==1400)assert(ram[symbol("cinema")]);
             retro_run();
         }
         assert(ram[room]==1);
-        fclose(movie);
+        fclose(movie);fclose(audio);
         retro_unload_game();retro_deinit();return 0;
     }
     for(frames=0;frames<1060;frames++){

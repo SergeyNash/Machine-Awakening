@@ -27,6 +27,7 @@ static int symbol(char *name){
 }
 #include "cross.h"
 #include "workshop.h"
+#include "campaign.h"
 // AWAKEN=1 also tests stopping the preview, undo, reopening and powering up.
 // The extended route stops at the switch to show the completed skyline.
 int main(void){
@@ -118,6 +119,7 @@ int main(void){
     for(int pose=HERO_RUN0;pose<=HERO_NOD;pose++) assert(seenPoses & (1<<pose));
     if(extended) assert(seenPoses & (1<<HERO_START));
     frames++;workshop(ram);crossTunnel(ram,1);
+    if(getenv("CAMPAIGN"))finishCampaign(ram);
     printf("Total frames %d\n",frames);
     puts("PASS SERVICE to REACTOR");
     retro_unload_game();

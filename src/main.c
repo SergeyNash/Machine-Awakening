@@ -594,10 +594,10 @@ static void section(u16 next, u16 index)
         farDeck -= travel(farTick);
 }
 
-static u8 cinema;
+static u8 cinema, skipFilm;
 
 // Use the level's VRAM during transitions. enterRoom reloads it on exit.
-static void showFilm(u8 *data, u16 bytes)
+static void showFilm(u8 *data, u16 bytes, u16 scene)
 {
     u16 i, frame;
     cinema = 1;
@@ -619,7 +619,10 @@ static void showFilm(u8 *data, u16 bytes)
         spcProcess();
         WaitForVBlank();
         if (padsDown(0) & KEY_START)
+        {
+            skipFilm=1;
             break;
+        }
         if (frame < 15)
             setBrightness(frame);
         else if (frame >= BEAT*16-15)
@@ -627,7 +630,7 @@ static void showFilm(u8 *data, u16 bytes)
         else if (frame == 15)
             setBrightness(15);
         advanceClock();
-        soundtrack(1);
+        if (scene>0 && scene<5) soundtrack(1);
         if (!frameInBeat)
         {
             if (room == 6)
@@ -635,7 +638,21 @@ static void showFilm(u8 *data, u16 bytes)
                 setPaletteColor(11, (mix[0] & bit[pulse & 7]) ? RGB5(31,30,20) : RGB5(5,10,16));
             }
             bgSetMapPtr(0, 0x5000 + ((pulse & 3) << 10), SC_32x32);
-            if (room != 6 && (pulse & 7) < 4)
+            if (!scene) setPaletteColor(15,(pulse&7)<4?RGB5(31,20,6):RGB5(7,16,22));
+            if (scene==5)
+            {
+                if (pulse<11) spcEffect(2, 13, pulse&1?0x70:0xa0);
+                else if (pulse==11)
+                {
+                    setPaletteColor(10,RGB5(4,6,12));
+                    setPaletteColor(7,RGB5(5,10,16));
+                }
+            }
+            else if (scene==6)
+            {
+                if (!pulse) spcEffect(3, 7, 0x80);
+            }
+            else if (room != 6 && (pulse & 7) < 4)
                 spcEffect(2, 13, pulse & 1 ? 0x70 : 0xa0);
         }
     }
@@ -1045,7 +1062,13 @@ static void choose(u16 keys)
         nodes = selected;
         for (i = 0; i < 64; i++)
             mix[i] = i < selected*8 ? archive[i+3] : 0;
-        if (!selected) film(0);
+        if (!selected)
+        {
+            skipFilm=0;
+            film(5);
+            if (!skipFilm) film(6);
+            if (!skipFilm) film(0);
+        }
         enterRoom(1+selected*3);
     }
 }
