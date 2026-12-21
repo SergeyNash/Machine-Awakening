@@ -1,0 +1,33 @@
+name: Publish Machine Awakening Beat Lab 3.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.2.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'fae3ed6a43a7143ec4def003aeb859ba0423318c' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fae3ed6a43a7143ec4def003aeb859ba0423318c
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: fae3ed6a43a7143ec4def003aeb859ba0423318c
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.2.sfc
+          clip=music-v3.2.mp4
+          music=worlds-v3.2.mp3
+          cp "roms/$rom" "$rom"
+          cp "screenshots/$clip" "$clip"
+          cp "audio/$music" "$music"
+          echo "d142f155fe8eeec85e87e224d4809e7b725b62a1e705e6eab02d68b414d5c41e  $rom" | sha256sum --check
+          echo "ea7c49b68c4ed520911da52b3755ae195ead73c8c43de0b830a644e457c56fd1  $clip" | sha256sum --check
+          echo "1180e35d9f2f0a918601aa4e91f31f590875208fa15af0cf8d5561152219617f  $music" | sha256sum --check
+          gh release create v3.2 "$rom" "$clip" "$music" --target "$SOURCE" --title "Пробуждение машины 3.2" --notes "SNES · Ритм игрока развивается в музыку по мере прохождения. В комплекте запись ремцеха и восемь фрагментов из студии. [План](https://github.com/$GH_REPO/blob/$SOURCE/ROADMAP.md) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
