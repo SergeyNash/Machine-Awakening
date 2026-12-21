@@ -1,0 +1,30 @@
+name: Publish Machine Awakening Beat Lab 3.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.3.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '81e7c03a2e528ec31aeb9839c761ea2940792732' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 81e7c03a2e528ec31aeb9839c761ea2940792732
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 81e7c03a2e528ec31aeb9839c761ea2940792732
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.3.sfc
+          clip=course-v3.3.mp4
+          cp "roms/$rom" "$rom"
+          cp "screenshots/$clip" "$clip"
+          echo "b89d97b8067d32e9f30971ec0bb8d179e2bd2e1f31cbf8acba8bbe6ffd30874e  $rom" | sha256sum --check
+          echo "bc9342c4c64cf31d9325dfb6375c1c646d5d8d8a11d75ba142fbbf794bfc0bec  $clip" | sha256sum --check
+          gh release create v3.3 "$rom" "$clip" --target "$SOURCE" --title "Пробуждение машины 3.3" --notes "SNES · Восемь препятствий между ремцехом и реактором. Для тренировки нажми A в главном меню. [Кадры](https://github.com/$GH_REPO/blob/$SOURCE/screenshots/course-v3.3.png) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
