@@ -5,20 +5,17 @@ from russian import check
 from math import isqrt
 
 SCRIPT = [
-    ('РЕМЦЕХ   СЕГОДНЯ', 'ЧЕТЫРЕ УДАРА В ТРУБЕ. ПАУЗА.', 'Я РОБОТ. МЕНЯ РАЗБУДИЛИ.', 'ОТВЕЧУ НА ПРЕССЕ.'),
     ('ОТВЕТ', 'Я ОТВЕТИЛ УДАРАМИ ПРЕССА.', 'ВНИЗУ МИГНУЛО ОКНО. ТАМ ЛЮДИ!', 'БЕЗ ТОКА ЛИФТ НЕ ПОДНЯТЬ.'),
     ('СВЯЗЬ', 'Я МАША. ЭТО Я СТУЧАЛА.', 'МЫ НА НИЖНЕЙ СТАНЦИИ.', 'ЗАПУСТИ ВСЕ ВОСЕМЬ УЗЛОВ!'),
     ('ЛИФТ', 'ШЕСТЬ УЗЛОВ УЖЕ В СТРОЮ.', 'ЛЮДИ В КАБИНЕ. МАША СТУЧИТ.', 'ОСТАЛИСЬ ВСПЛЕСК И ЯДРО.'),
     ('РАССВЕТ', 'ЛИФТ ВЫВЕЗ ЛЮДЕЙ НАВЕРХ.', 'МАША СТУЧИТ ПО МОЕЙ ЛАДОНИ.', 'ЧЕТЫРЕ УДАРА. Я ОТВЕЧАЮ.'),
-    ('ГОРОД   ДЕСЯТЬ ЛЕТ НАЗАД', 'ВОСЕМЬ УЗЛОВ ПИТАЛИ ГОРОД.', 'БАШНЯ ЗАДАВАЛА ИМ ОБЩИЙ ТАКТ.', 'ОДНАЖДЫ ОНА ПРОПУСТИЛА УДАР.'),
-    ('НИЖНЯЯ СТАНЦИЯ', 'УЗЛЫ ВСТАЛИ. ЛИФТ ЗАМЕР.', 'ЛЮДИ ОБЖИЛИ СТАНЦИЮ ВНИЗУ.', 'СВЕРХУ НИКТО НЕ ОТВЕЧАЛ.'),
 ]
 
 
 def generate(tile, palette, robot, glyphs):
     font = dict(glyphs, **{'!':'040404040004','.':'000000000404', '?':'0e1102040004','Ъ':'18180e09090e'})
     asm, header, cases = [], [], []
-    for scene, lines in enumerate(SCRIPT):
+    for scene, lines in enumerate(SCRIPT,1):
         colors = [(1,2,4),(2,3,7),(4,6,12),(5,10,16),(7,16,22),(11,22,25),
                   (24,29,30),(31,20,6),(31,12,4),(30,6,3),(5,30,25),(31,30,20),
                   (12,6,17),(17,8,17),(24,10,14),(30,15,12)]
@@ -61,66 +58,7 @@ def generate(tile, palette, robot, glyphs):
             box(0,88,256,40,4)
             for i in range(32):
                 box((i*101)%256,28+(i*i*31+i*3)%50,1,1,6 if i%4==f else 5)
-            if scene==5:
-                # The tower sends a pulse along the overhead power lines.
-                for j,col in enumerate((2,12,13,14,15,9)):
-                    box(0,44+j*12,256,12,col)
-                disc(183,76,26,11)
-                for j in range(4): box(154,81+j*5,58,1+j,14)
-                for i in range(32):
-                    h=12+i*13%25
-                    box(i*8,116-h,8,h,12)
-                for i in range(16):
-                    x=i*16
-                    h=20+i*37%43
-                    box(x,128-h,15,h,1)
-                    box(x+3,122-h,2,6,1)
-                    box(x+1,129-h,2,h-1,3)
-                    for j in range(132-h,123,7):
-                        box(x+6,j,5,2,7 if (i+j)%3 else 3)
-                for x in range(256):
-                    y=72+((x%64)*(64-x%64))//64
-                    box(x,y,1,3,0)
-                    box(x,y+1,1,1,10 if x//16 in (7-f,8+f) else 5)
-                for w,y in ((52,104),(40,82),(30,49),(12,37),(2,26)):
-                    box(128-w//2,y,w,128-y,0)
-                    box(130-w//2,y,2,128-y,5)
-                for x in (118,124,130,136): box(x,87,2,39,10 if f==0 else 4)
-                for r,c in ((25,0),(23,5),(21,1),(18,7),(16,0),(12,3),(10,0),(5,10)):
-                    disc(128,62,r,c)
-                for dx,dy in ((0,-15),(15,0),(0,15),(-15,0)):
-                    disc(128+dx,62+dy,2,11)
-                box(0,121,256,7,0)
-                for i in range(8): box(12+30*i,123,22,2,10 if i in (3-f,4+f) else 4)
-            elif scene==6:
-                # Looking up the shaft from the occupied station.
-                for x in range(0,256,32):
-                    box(x,24,28,104,1)
-                    box(x+2,24,2,104,4)
-                    for y in range(30,124,24): box(x+6,y,18,3,3)
-                box(74,24,108,104,0)
-                for x in (76,175):
-                    box(x,24,4,104,5)
-                    for y in range(26,128,12): box(x,y,4,3,2)
-                for x in (103,116,139,152): box(x,24,2,28,4)
-                box(86,49,84,66,4)
-                box(88,51,80,62,1)
-                box(92,56,72,48,8)
-                box(94,59,68,42,7)
-                for x in (96,155): box(x,59,4,42,9)
-                for x,h in ((110,25),(146,29),(126,17)):
-                    disc(x,99-h,5,1)
-                    box(x-6,104-h,13,h,1)
-                for x in (89,164): box(x,54,2,49,6)
-                for i in range(10): box(89+8*i,107,4,4,7)
-                for x in (18,196):
-                    box(x,41,40,26,0)
-                    for i in range(4): box(x+5+i*8,46,5,15,9 if f==0 else 3)
-                for i in range(12): box((i*71)%256,26+(i*29+f*3)%94,1,2,6)
-                box(0,114,256,14,1)
-                box(0,115,256,2,5)
-                for i in range(16): box(i*16,121,12,3,3)
-            elif scene in (1,4):
+            if scene in (1,4):
                 disc(180,63 if scene==1 else 82,24,6 if scene==1 else 11)
                 for i in range(16):
                     top=64+(i*37%5)*8
@@ -163,12 +101,9 @@ def generate(tile, palette, robot, glyphs):
                 for x in (8,24,216,232):
                     box(x,24,12,104,1)
                     box(x+2,24,2,104,5)
-                if scene==0:
-                    bot(38,39,5)
-                else:
-                    for r,c in ((40,1),(35,5),(32,1),(27,3),(22,1),(13,4),(9,0)):
-                        disc(79,78,r,c)
-                    disc(79,78,3+f,10)
+                for r,c in ((40,1),(35,5),(32,1),(27,3),(22,1),(13,4),(9,0)):
+                    disc(79,78,r,c)
+                disc(79,78,3+f,10)
                 box(126,55,80,48,1)
                 box(128,57,76,44,0)
                 for i in range(32):
@@ -177,12 +112,7 @@ def generate(tile, palette, robot, glyphs):
             # Eight relays under the scene track the actual campaign milestones.
             for k in range(8):
                 box(65+16*k,130,13,9,1)
-                box(67+16*k,132,9,5,10 if scene==5 or (k<scene*2 and scene<5) else 3)
-            if scene==0:
-                box(118,108,98,10,1)
-                box(118,110,98,3,5)
-                for k in range(4):
-                    box(131+21*k,107,6,12,15 if k==f else 4)
+                box(67+16*k,132,9,5,10 if k<scene*2 else 3)
             if scene==2:
                 for k in range(4):
                     box(132+k*18,106,14,4,7 if k<=f else 3)

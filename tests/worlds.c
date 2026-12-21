@@ -76,16 +76,20 @@ int main(int argc,char **argv){
     // existing section fixture below supplies the pre-scene world state.
     int film=getenv("FILM")!=NULL;
     if(film && !levels){
-        movie=fopen("film0.raw","wb");
-        audio=fopen("film0.pcm","wb");
         int skip=getenv("SKIP")?atoi(getenv("SKIP")):0;
-        for(frames=0;frames<(skip?skip+90:1510);frames++){
+        if(!skip){
+            movie=fopen("film0.raw","wb");
+            audio=fopen("film0.pcm","wb");
+            assert(movie && audio);
+        }
+        for(frames=0;frames<(skip?skip+90:4720);frames++){
+            if(skip && frames==skip)assert(ram[symbol("cinema")]);
             keys=(frames==180 || (skip && frames==skip))?8:0;
-            if(!skip && frames==1400)assert(ram[symbol("cinema")]);
+            if(!skip && frames==4400)assert(ram[symbol("cinema")]);
             retro_run();
         }
         assert(ram[room]==1);
-        fclose(movie);fclose(audio);
+        if(!skip){fclose(movie);fclose(audio);}
         retro_unload_game();retro_deinit();return 0;
     }
     for(frames=0;frames<1060;frames++){
