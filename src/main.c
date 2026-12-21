@@ -47,7 +47,7 @@ static s16 first, second, pitLeft, pitRight, deckY, deckWidth;
 static u8 tracks, walking, nodes;
 // 1 = standalone practice, 2 = transfer to the reactor after checkpoint.
 static s16 rise;
-static u8 secrets, marked;
+static u8 secrets, marked, strikes;
 static u8 course, nextCourse, clearTime;
 static u16 lastPiece;
 static void resetTunnel(void);
@@ -737,7 +737,8 @@ static void enterRoom(u16 next)
     REG_COLDATA = 0xe0;
     if (course)
         dmaCopyVram(&robot_tiles+2048,0x0400,3072);
-    rise = marked = secrets = 0;
+    rise = marked = secrets = strikes = 0;
+    if (course>=7) REG_TM=0x17;
     course = nextCourse;
     nextCourse = clearTime = 0;
     loadMap(next);
@@ -809,7 +810,12 @@ static void enterRoom(u16 next)
             // Each route has three map/HUD pairs, an OBJ atlas and a completion HUD.
             for (k=0;k<3;k++)
             {
-                if (course>=5)
+                if (course>=7)
+                {
+                    dmaCopyVram(&beatway+k*6144,0x3000+k*2048,4096);
+                    dmaCopyVram(&beatway+k*6144+4096,0x5000+k*1024,2048);
+                }
+                else if (course>=5)
                 {
                     dmaCopyVram(&shaft+k*6144,0x3000+k*2048,4096);
                     dmaCopyVram(&shaft+k*6144+4096,0x5000+k*1024,2048);
@@ -825,7 +831,12 @@ static void enterRoom(u16 next)
                     dmaCopyVram(&tunnel+k*6144+4096,0x5000+k*1024,2048);
                 }
             }
-            if (course>=5)
+            if (course>=7)
+            {
+                dmaCopyVram(&beatway+20480,0x0400,3072);
+                dmaCopyVram(&beatway+18432,0x6000,2048);
+            }
+            else if (course>=5)
             {
                 dmaCopyVram(&shaft+20480,0x0400,3072);
                 dmaCopyVram(&shaft+18432,0x6000,2048);
@@ -947,9 +958,9 @@ static void choose(u16 keys)
         selected = selected == last ? 0 : selected+1;
     for (i = 0; i < 8; i++)
         part(128+4*i, 64+i*16, 104, i == selected ? 46 : (i <= last ? 42 : 40));
-    if (keys & (KEY_A | KEY_B | KEY_Y))
+    if (keys & (KEY_A | KEY_B | KEY_Y | KEY_SELECT))
     {
-        nextCourse=(keys & KEY_Y)?5:((keys & KEY_A)?3:1);
+        nextCourse=(keys & KEY_SELECT)?7:(keys & KEY_Y)?5:((keys & KEY_A)?3:1);
         enterRoom(4);
     }
     else if ((keys & KEY_X) && archive[2])
@@ -1600,6 +1611,7 @@ static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
         speed = -45;
         grace = buffer = 0;
     }
+    if (course>=7) beatControl(pressed);
     if (course==3 || course==4) millForce();
     y += speed;
     speed += 3;
@@ -1691,6 +1703,7 @@ int main(void)
                 setPaletteColor(14, RGB5(1,2,4));
             }
         }
+        if (course>=7 && !paused) REG_TM=(partIndex==2 && (pulse&2))?0x13:0x17;
         scrollLevel();
         if (volley)
         {
@@ -1745,7 +1758,7 @@ int main(void)
             if (clearTime==52) spcEffect(6,14,0x98);
             if (clearTime==39) spcEffect(8,14,0x98);
             if (!--clearTime || (pressed & KEY_START))
-                enterRoom(course==6 ? 10 : (course==4 ? 7 : (course==2 ? 4 : 0)));
+                enterRoom(course==8 ? 13 : course==6 ? 10 : (course==4 ? 7 : (course==2 ? 4 : 0)));
             continue;
         }
         if (!locked && (pressed & KEY_START))
@@ -1828,7 +1841,7 @@ int main(void)
                 spawn(SPAWN_X);
                 if (course) resetTunnel();
                 camera = rise = 0;
-                if (course>=5 && (marked & bit[partIndex]))
+                if ((course==5 || course==6) && (marked & bit[partIndex]))
                 {
                     spawn(256);
                     camera=160;
@@ -1874,6 +1887,7 @@ int main(void)
                 film(room / 6);
             if (room==6) nextCourse=4;
             if (room==9) nextCourse=6;
+            if (room==12) nextCourse=8;
             enterRoom(nextCourse ? 4 : room + 1);
             continue;
         }

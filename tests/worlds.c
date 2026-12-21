@@ -25,6 +25,7 @@ static int symbol(char *name){
 }
 #include "mill.h"
 #include "shaft.h"
+#include "beatway.h"
 int main(int argc,char **argv){
     int levels=argc>1?atoi(argv[1]):1;
     assert(levels>=0 && levels<8);
@@ -112,6 +113,18 @@ int main(int argc,char **argv){
             retro_run();
         }
         assert(ram[energy]==32);
+        if(levels==3 && getenv("CHECK_BEATWAY")){
+            unsigned char before[32];
+            // The fixture skips the acceleration puzzle and its timed exit.
+            ram[symbol("puzzle")]=0;
+            ram[symbol("volley")]=0;ram[symbol("recovery")]=0;ram[symbol("powered")]=1;
+            ram[symbol("doorOpen")]=1;ram[x]=216;ram[x+1]=1;
+            memcpy(before,ram+symbol("mix"),32);
+            keys=128;
+            for(int j=0;j<600 && !ram[symbol("course")];j++) retro_run();
+            crossBeatway(ram,1);
+            assert(!memcmp(before,ram+symbol("mix"),32));
+        }
         if(levels==2 && getenv("CHECK_SHAFT")){
             unsigned char before[24];
             // The fixture skips the foundry puzzle and its timed exit.

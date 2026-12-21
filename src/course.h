@@ -8,10 +8,12 @@ static u8 crosses(s16 left,s16 width);
 static void catchDeck(s16 previous,s16 left,s16 oldTop,s16 top,u8 ride);
 #include "mill.h"
 #include "shaft.h"
+#include "beatway.h"
 
 static void resetTunnel(void)
 {
     cracks[0]=cracks[1]=cracks[2]=0;
+    if (course>=7) resetRun();
     tick=0;
     downbeat();
 }
@@ -21,6 +23,7 @@ static void tunnelStep(void)
     u16 i;
     lastOrbit=tick;
     if (++tick==CYCLE) tick=0;
+    if (course>=7) { beatStep(); return; }
     advanceClock();
     sawX=128+(orbitX[tick]>>2);
     boxY=80;
@@ -70,6 +73,7 @@ static u8 crosses(s16 left,s16 width)
 
 static u8 tunnelFloor(void)
 {
+    if (course>=7) { return partIndex || x+3<112 || x+13>256; }
     if (course>=5) { return shaftFloor(); }
     if (course>=3) return x+3<128 || x+13>(partIndex==2?248:288);
     if (partIndex==1) return x+3<352 || x+13>448;
@@ -92,6 +96,7 @@ static void catchDeck(s16 previous,s16 left,s16 oldTop,s16 top,u8 ride)
 static void tunnelLand(s16 previous)
 {
     u16 i;
+    if (course>=7) { beatLand(previous); return; }
     if (course>=5) { shaftLand(previous); return; }
     if (course>=3) { millLand(previous); return; }
     if (partIndex==1)
@@ -121,6 +126,7 @@ static void tunnelLand(s16 previous)
 static u8 tunnelHit(void)
 {
     s16 top=y/8,feet=top+15;
+    if (course>=7) { return beatHit(); }
     if (course>=5) { return shaftHit(); }
     if (course>=3) return millHit();
     if (!partIndex)
@@ -144,6 +150,7 @@ static void tunnelDraw(void)
     s16 off=-(s16)(partIndex<<9);
     s16 left;
     u16 frame=(tick>>2)&3;
+    if (course>=7) { beatDraw(); return; }
     if (course>=5) { shaftDraw(); return; }
     if (course>=3) { millDraw(); return; }
     // Allocate sequentially. The screen may straddle two sections.
