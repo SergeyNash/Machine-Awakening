@@ -5,7 +5,7 @@ static void crossTunnel(unsigned char *ram,int campaign){
     int recovery=symbol("recovery"),support=symbol("support"),done=symbol("clearTime");
     int ride=0,wait=0,seen=0,finish=0,started=0,failed=0;
     int fail=getenv("FAIL_AT")?atoi(getenv("FAIL_AT")):0;
-    for(int n=0;n<2300;n++,frames++){
+    for(int n=0;n<2700;n++,frames++){
         int r=ram[room],x=ram[cx]+256*ram[cx+1],t=ram[tick],s=ram[support];
         if(!ram[mode] && finish)break;
         keys=0;

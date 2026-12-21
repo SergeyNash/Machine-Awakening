@@ -600,7 +600,7 @@ static u8 cinema;
 // Use the level's VRAM during transitions. enterRoom reloads it on exit.
 static void showFilm(u8 *data, u16 bytes, u16 scene)
 {
-    u16 i, frame;
+    u16 i, frame, duration=scene==9?312:BEAT*16;
     cinema = 1;
     setScreenOff();
     for (i = 0; i <= 360; i += 4)
@@ -615,7 +615,7 @@ static void showFilm(u8 *data, u16 bytes, u16 scene)
     bgSetMapPtr(0, 0x5000, SC_32x32);
     downbeat();
     setScreenOn();
-    for (frame = 0; frame < BEAT*16; frame++)
+    for (frame = 0; frame < duration; frame++)
     {
         spcProcess();
         WaitForVBlank();
@@ -626,10 +626,19 @@ static void showFilm(u8 *data, u16 bytes, u16 scene)
         }
         if (frame < 15)
             setBrightness(frame);
-        else if (frame >= BEAT*16-15)
-            setBrightness(BEAT*16-1-frame);
+        else if (frame >= duration-15)
+            setBrightness(duration-1-frame);
         else if (frame == 15)
             setBrightness(15);
+        if (scene==9)
+        {
+            if (!(frame%78))
+            {
+                bgSetMapPtr(0,0x5000+((frame/78)<<10),SC_32x32);
+                spcEffect(3+frame/78,frame==78?9:7,0x78);
+            }
+            continue;
+        }
         advanceClock();
         soundtrack(1);
         if (!frameInBeat)
@@ -717,6 +726,7 @@ static void scrollLights(u16 world)
 }
 
 // Each landscape owns 33 palette frames and eight 64-byte strips.
+static u8 *district;
 static u16 lightBase, motionBase, frameBase, train;
 static void cityFrame(void)
 {
@@ -726,6 +736,13 @@ static void cityFrame(void)
     if (paused) return;
     if (energy < goal) energy++;
     else if (energy > goal) energy--;
+    if (district)
+    {
+        u16 phase=course==7 || course==8 ? frameInBeat>>1 : (rotorTick>>2)&7;
+        if (phase>7) phase=7;
+        dmaCopyCGram(district+phase*24,20,24);
+        return;
+    }
     dmaCopyCGram(&cityLight + lightBase + (energy<<5), 20, 24);
     if (cityHit && puzzle && (locked ? playing : configured) && frameInBeat < 4)
     {
@@ -927,7 +944,18 @@ static void enterRoom(u16 next)
             }
             resetTunnel();
         }
-        backdrop(bank >> 3);
+        // Practice passages have no campaign checkpoint.
+        if (course && course<=8 && (course&1))
+            dmaCopyVram(&hudPause,0x7c00,2048);
+        else
+        {
+            u16 current=course && course<=8 ? (course>>1)-1 : (course==9 || course==10 ? 0 : bank>>3);
+            dmaCopyVram(&hudOverview+current*2048,0x7c00,2048);
+        }
+        district=0;
+        if (course && course<=10)
+            district=loadDistrict(course<=8 ? (course-1)>>1 : course-5);
+        else backdrop(bank >> 3);
         if (next == 1)
         {
             energy = 0;
@@ -955,7 +983,7 @@ static void enterRoom(u16 next)
                 HDMATable16[12] = 0;
             }
             dmaCopyVram(&cityFrames + frameBase, 0x1ee0, 512);
-            dmaCopyCGram(&cityLight + lightBase, 20, 24);
+            if (!district) dmaCopyCGram(&cityLight + lightBase, 20, 24);
             dmaCopyVram(&cityMotion + motionBase, 0x1fe0, 64);
         }
         rotorTick = 0;
@@ -1683,7 +1711,10 @@ static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
         grace = 5;
     else if (grace)
         grace--;
-    if (pressed & KEY_B)
+    // At the bass gate either physical face button can strike without jumping.
+    if ((course==7 || course==8) && partIndex==1 && x>=352 && strikes<2)
+        buffer=0;
+    else if (pressed & KEY_B)
         buffer = 6;
     else if (buffer)
         buffer--;
@@ -1850,6 +1881,7 @@ int main(void)
                     {
                         checkpoint();
                         room=(world+1)*3;
+                        if (world>=4) ascent(world+1);
                         if (!(room%6)) film(room/6);
                         if (world<=3) nextCourse=2+world*2;
                     }
@@ -1861,7 +1893,11 @@ int main(void)
                     nextCourse=course==9?10:2;
                     enterRoom(4);
                 }
-                else enterRoom(course==8 ? 13 : course==6 ? 10 : (course==4 ? 7 : (course==2 ? 4 : 0)));
+                else
+                {
+                    if (!(course&1)) ascent(course>>1);
+                    enterRoom(course==8 ? 13 : course==6 ? 10 : (course==4 ? 7 : (course==2 ? 4 : 0)));
+                }
             }
             continue;
         }

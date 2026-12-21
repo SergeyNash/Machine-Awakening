@@ -1,12 +1,14 @@
 """Generate BG3 scenes and their palette tables."""
 from pathlib import Path
 import skyline
+import districts
 import worlds
 
 RAMPS = [skyline.COLORS] + [worlds.rgb(z)[:9] for z in range(1,8)]
 
 
 def generate(asm,header):
+    districts.generate(asm,header)
     for name,fn in [('cityLight',worlds.lighting),('cityMotion',worlds.motion)]:
         Path(f'build/{name}.bin').write_bytes(b''.join(fn(i) for i in range(1,8)))
         asm.append(f'.section "{name}" superfree\n{name}:\n.incbin "build/{name}.bin"\n.ends')

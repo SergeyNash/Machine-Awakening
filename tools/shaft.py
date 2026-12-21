@@ -16,6 +16,7 @@ def generate(layout,write,Room,tile,asm,header):
     for i,name in enumerate(('ОБХОД','ШАХТА','МОСТ')):
         cells=layout(Room('TUNNEL'),7+i,True)
         hud=[[95]*32 for _ in range(32)]
+        write(hud,1,1,"3/8   4/8");write(hud,5,1,">",1)
         write(hud,1,2,'ЯРУСЫ',1)
         write(hud,9,2,str(i+1)+'/3 '+name)
         for y in range(28,32):
@@ -47,9 +48,11 @@ def generate(layout,write,Room,tile,asm,header):
             return '0' if d>7 else '1' if d>6 else color if d>4 or d<3 else '5' if t!=76 else '3'
         icon(t,[''.join(gem(abs(x-7.5)+abs(y-7.5)) for x in range(16)) for y in range(16)])
     for t,c in [(96,'8'),(98,'7')]:
-        icon(t,['0000011111111100','0000155555555510']+
-             ['000015'+c*7+'310']*5+['0000151111111100']+['0000151000000000']*6+
-             ['0011444110000000','0113333311000000'])
+        icon(t,['0000111111110000','0001'+c*8+'1000','0011111111111100',
+                '0015555555555100','0015111111113100']+
+                ['00151'+c*6+'13100']*4+
+                ['0015111111113100','0013333333333100','0000115555110000',
+                 '0000113333110000','0011111111111100','0155555555555510','1111111111111111'])
     data.extend(atlas)
     assert len(data)==23552
     Path('build/shaft.bin').write_bytes(data)

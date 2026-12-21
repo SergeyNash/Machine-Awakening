@@ -14,7 +14,7 @@ def generate(layout,write,Room,tile,asm,header):
             cells=layout(Room('TUNNEL'),(4 if wing else 7)+i,True)
             hud=[[95]*32 for _ in range(32)]
             steps(hud,write,8 if wing else 4)
-            write(hud,1,1,('ПРИВОД ','РЕЛЕ ')[wing]+str(i+1),1)
+            write(hud,1,1,'1/8');write(hud,5,1,('ПРИВОД ','РЕЛЕ ')[wing]+str(i+1),1);write(hud,5+len(('ПРИВОД ','РЕЛЕ ')[wing])+1,1,'/3')
             for y in range(28,32): cells[y]=[95]*64
             if not i:
                 write(cells,1,10,'X ПУЛЬТ',1)

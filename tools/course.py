@@ -73,8 +73,9 @@ def generate(layout,write,Room,tile,asm,header):
     for i in range(3):
         cells=layout(Room('TUNNEL'),7+i,True)
         hud=[[95]*32 for _ in range(32)]
+        write(hud,1,1,"1/8   2/8");write(hud,5,1,">",1)
         write(hud,1,2,'ПОЛОСА',1)
-        write(hud,11,2,('1/3 ЦЕХ','2/3 МОСТ','3/3 ЛАВА')[i])
+        write(hud,11,2,('1/3 ЦЕХ','2/3 МОСТ','3/3 ПАР')[i])
         for a,b in ([],[(352,448)],[(112,248),(304,432)])[i]:
             for y in range(24,28):
                 cells[y][a//8:b//8]=[95]*((b-a)//8)
@@ -87,7 +88,7 @@ def generate(layout,write,Room,tile,asm,header):
             write(cells,42,12,'БЕГИ',1)
         else:
             write(cells,11,11,'ПЛАТФОРМЫ',1)
-            write(cells,41,12,'ЛАВА',1)
+            write(cells,41,12,'ПАР',1)
             write(cells,55,15,'ВЫХОД >',1)
             for y in range(18,24):
                 cells[y][58:63]=[6,8,8,8,6]

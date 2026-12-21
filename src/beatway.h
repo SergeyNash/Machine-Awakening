@@ -54,10 +54,10 @@ static void beatControl(u16 pressed)
     if (x>400) x=400;
     // Buffer a slightly early strike. Both sound and damage wait for the edge.
     if (x<352) { queuedHit=0; return; }
-    if ((pressed&KEY_A) && frameInBeat>=period-4) queuedHit=1;
-    else if ((pressed&KEY_A) || (queuedHit && !frameInBeat))
+    if ((pressed&(KEY_A|KEY_B)) && frameInBeat>=period-6) queuedHit=1;
+    else if ((pressed&(KEY_A|KEY_B)) || (queuedHit && !frameInBeat))
     {
-        if (frameInBeat<=4 && lastHit!=pulse)
+        if (frameInBeat<=6 && lastHit!=pulse)
         {
             queuedHit=0;
             lastHit=pulse;
@@ -115,8 +115,11 @@ static void beatDraw(void)
     if (strikes<2)
     {
         for (i=0;i<6;i++) { NOTE(416,96+16*i,strikes?132:98) }
-        NOTE(368,136,strikes?72:(flash?76:96))
-        NOTE(384,136,flash?76:96)
+        // Same step tiles as a panel. Only the next empty slot pulses.
+        u16 ready=partIndex==1 && x>=352 && (frameInBeat<=6 || frameInBeat>=period-6);
+        NOTE(364,136,strikes?42:(ready?44:40))
+        NOTE(388,136,(strikes && ready)?44:40)
+        NOTE(377,112,strikes?136:134)
     }
     off+=512;
     NOTE(144,176,gear) NOTE(328,176,gear) NOTE(416,176,gear)

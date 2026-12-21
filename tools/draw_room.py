@@ -3,6 +3,7 @@
 import level
 import story
 import prologue
+import ascent
 import hero
 import struct
 import sys
@@ -194,6 +195,7 @@ def main():
     hero.generate(tile)
     story.generate(tile, palette, hero.FRAMES, level.GLYPHS)
     prologue.generate(tile, palette, hero.FRAMES, level.GLYPHS)
+    ascent.generate(tile,palette,level.GLYPHS,level.ZONES)
     sections = [
         ("room_tiles", background_tiles()),
         ("room_palette", palette(ROOM_PALETTE)),

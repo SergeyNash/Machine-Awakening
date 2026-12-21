@@ -222,8 +222,8 @@ def layout(room, number, tunnel=False):
     else:
         cells[20][54:57] = [15]*3
         cells[24][59:61] = [9, 9]
-    write(cells, 1, 2, str(zone+1))
-    write(cells, 3, 2, ZONES[zone], 1)
+    write(cells, 1, 2, str(zone+1)+"/8")
+    write(cells, 5, 2, ZONES[zone], 1)
     write(cells, 15, 2, f'{(number-1)%3+1}/3 {SECTIONS[number-1]}')
     if room.right - room.left > 64:
         for col in range(room.left//8, room.right//8):
@@ -519,7 +519,18 @@ def generate(tile, palette):
                     (13, 'ЗАПИСЬ В КОНЦЕ УРОВНЯ')]:
         label(cells, (32-len(line))//2, y, line, 'a' if y==7 else '6')
     pause = struct.pack('<1024H', *(v | 0x2000 for row in cells for v in row))
-    for name, data in [('hudNames',pages), ('hudPause',pause)]:
+    overview=bytearray()
+    for current in range(8):
+        panel=[row[:] for row in cells]
+        for y in range(15,26): panel[y][3:29]=[0]*26
+        for i,name in enumerate(ZONES):
+            y=24-i
+            write(panel,8,y,str(i+1)+'/8')
+            write(panel,13,y,name,1)
+            if i==current: write(panel,6,y,'>',1)
+            if i<current: panel[y][23]=9
+        overview.extend(struct.pack('<1024H', *(v | 0x2000 for row in panel for v in row)))
+    for name, data in [('hudNames',pages), ('hudPause',pause), ('hudOverview',overview)]:
         Path(f'build/{name}.bin').write_bytes(data)
         asm.append(f'.section "{name}" superfree\n{name}:\n.incbin "build/{name}.bin"\n.ends')
         header.append(f'extern u8 {name};')

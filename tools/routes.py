@@ -34,9 +34,9 @@ def generate(layout,write,Room,asm,header):
             for i,bay in enumerate(bays.split()):
                 cells=layout(Room('TUNNEL'),w*3+i+1,True)
                 hud=[[95]*32 for _ in range(32)]
-                write(hud,1,1,name,1)
+                write(hud,1,1,str(w+1)+"/8");write(hud,5,1,name,1)
                 steps(hud,write,8)
-                write(hud,10,1,str(wing+1)+' '+str(i+1)+'/3')
+                write(hud,8,2,str(wing+1)+' '+str(i+1)+'/3')
                 for j,k in enumerate(bay):
                     c=(104,240,376)[j]+8*((idx*3+i*2+j*4)%7-3)
                     centers.append(c)

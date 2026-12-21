@@ -46,11 +46,11 @@ static void crossBeatway(unsigned char *ram,int campaign){
         if(r==5){
             if(x==80 && t!=(target==3?96:30))keys=0;
             if(y<95)seen|=4;
-            if(x>=384 && ram[wall]<2){
+            if(x>=(getenv("AT_GATE")?400:384) && ram[wall]<2){
                 keys=0;
-                if(!miss && f==10){keys=256;miss=1;}
+                if(!miss && f==10){keys=getenv("ALT_BUTTON")?1:256;miss=1;}
                 if(miss==1 && f==16){assert(!ram[wall]);miss=2;}
-                if(miss==2 && f==(ram[wall]?1:23)) keys=256;
+                if(miss==2 && f==(ram[wall]?1:23)) keys=getenv("ALT_BUTTON")?1:256;
             }
         }
         if(r==6){

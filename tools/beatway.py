@@ -12,6 +12,7 @@ def generate(layout,write,Room,tile,asm,header):
     for i,name in enumerate(('ТАКТ','БАС','БЕГ')):
         cells=layout(Room('TUNNEL'),7+i,True)
         hud=[[95]*32 for _ in range(32)]
+        write(hud,1,1,"4/8   5/8");write(hud,5,1,">",1)
         write(hud,1,2,'ПУЛЬС',1)
         write(hud,9,2,str(i+1)+'/3 '+name,1)
         steps(hud,write,4)
@@ -23,8 +24,8 @@ def generate(layout,write,Room,tile,asm,header):
         if i==1:
             write(cells,5,12,'БАС',1)
             write(cells,27,10,'ПРЫЖОК',1)
-            write(cells,42,11,'B В ТАКТ',1)
-            write(cells,44,13,'2 РАЗА',1)
+            write(cells,41,10,'A ИЛИ B',1)
+            write(cells,38,12,'2 УДАРА В ТАКТ',1)
         if i==2:
             write(cells,5,12,'БЕГИ >',1)
             write(cells,54,13,'ВЫХОД >',1)
@@ -58,6 +59,11 @@ def generate(layout,write,Room,tile,asm,header):
     icon(132,[''.join('1' if abs(x-k)<2 else '5' if x==k+2 else
                       '3' if y in (0,15) else '8' if (x+y)%8<4 else '2'
                       for x in range(16)) for k in (8,7,6,5,7,9,10,9,8,7,6,5,6,7,8,8)])
+    for t,digit in [(134,('111','101','101','101','111')),(136,('010','110','010','010','111'))]:
+        rows=['0'*16]*3
+        for a,b,c in zip(digit,('0001','0010','0100','1000','0000'),('111','001','111','100','111')):
+            rows+=['111'+(a+b+c).replace('1','5').replace('0','1')+'111']*2
+        icon(t,rows+['0'*16]*3)
     # The same two glyphs represent a module in the level and its HUD slot.
     for t,c in [(102,'7'),(104,'3')]:
         note=['0000000000000000','0000000000111100','0000000111cccc10',
