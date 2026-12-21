@@ -44,7 +44,7 @@ int main(int argc, char **argv){
     int inverted = argc > 1 && !strcmp(argv[1],"0101");
     setbuf(stdout,NULL);
 
-    static char data[1048576];
+    static char data[2097152];
     FILE *f=fopen("machine-awakening.sfc","rb");
     assert(f && fread(data,1,sizeof data,f)==sizeof data);
     fclose(f);

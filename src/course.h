@@ -10,6 +10,7 @@ static void catchDeck(s16 previous,s16 left,s16 oldTop,s16 top,u8 ride);
 #include "shaft.h"
 #include "beatway.h"
 #include "workshop.h"
+#include "routes.h"
 
 static void resetTunnel(void)
 {
@@ -24,8 +25,8 @@ static void tunnelStep(void)
     u16 i;
     lastOrbit=tick;
     if (++tick==CYCLE) tick=0;
-    if (course>=9) { advanceClock(); shopStep(); return; }
-    if (course>=7) { beatStep(); return; }
+    if (course==9 || course==10) { advanceClock(); shopStep(); return; }
+    if (course==7 || course==8) { beatStep(); return; }
     advanceClock();
     sawX=128+(orbitX[tick]>>2);
     boxY=80;
@@ -33,6 +34,7 @@ static void tunnelStep(void)
     if (tick>=80 && tick<108) boxY=176;
     if (tick>=108 && tick<140) boxY=176-(tick-108)*3;
 
+    if (course>=11) { routeStep(); return; }
     if (course>=5) { shaftStep(); return; }
     if (course>=3) { millStep(); return; }
     // The pair descends, squeezes together and retracts above the path.
@@ -82,6 +84,7 @@ static u8 crosses(s16 left,s16 width)
 
 static u8 tunnelFloor(void)
 {
+    if (course>=11) { return routeFloor(); }
     if (course>=9) { return partIndex!=1 || x+3<112 || x+13>400; }
     if (course>=7) { return partIndex || x+3<112 || x+13>256; }
     if (course>=5) { return shaftFloor(); }
@@ -106,6 +109,7 @@ static void catchDeck(s16 previous,s16 left,s16 oldTop,s16 top,u8 ride)
 static void tunnelLand(s16 previous)
 {
     u16 i;
+    if (course>=11) { routeLand(previous); return; }
     if (course>=9) { shopLand(previous); return; }
     if (course>=7) { beatLand(previous); return; }
     if (course>=5) { shaftLand(previous); return; }
@@ -137,6 +141,7 @@ static void tunnelLand(s16 previous)
 static u8 tunnelHit(void)
 {
     s16 top=y/8,feet=top+15;
+    if (course>=11) { return routeHit(); }
     if (course>=9) { return shopHit(); }
     if (course>=7) { return beatHit(); }
     if (course>=5) { return shaftHit(); }
@@ -162,6 +167,7 @@ static void tunnelDraw(void)
     s16 off=-(s16)(partIndex<<9);
     s16 left;
     u16 frame=(tick>>2)&3;
+    if (course>=11) { routeDraw(); return; }
     if (course>=9) { shopDraw(); return; }
     if (course>=7) { beatDraw(); return; }
     if (course>=5) { shaftDraw(); return; }

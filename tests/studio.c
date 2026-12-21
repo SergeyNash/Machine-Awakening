@@ -5,7 +5,7 @@ int main(int argc,char **argv){
     int levels=argc>1?atoi(argv[1]):1;
     assert(levels>=0 && levels<=8);
     if(argc>2){movie=fopen("studio.raw","wb");audio=fopen("studio.pcm","wb");}
-    static char data[1048576];
+    static char data[2097152];
     FILE *f=fopen("machine-awakening.sfc","rb");
     assert(f && fread(data,1,sizeof data,f)==sizeof data);
     fclose(f);

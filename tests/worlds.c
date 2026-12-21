@@ -25,12 +25,13 @@ static int symbol(char *name){
 }
 #include "mill.h"
 #include "shaft.h"
+#include "routes.h"
 #include "beatway.h"
 int main(int argc,char **argv){
     int levels=argc>1?atoi(argv[1]):1;
     assert(levels>=0 && levels<8);
     if(argc>2){movie=fopen("world.raw","wb");audio=fopen("world.pcm","wb");}
-    static char data[1048576];
+    static char data[2097152];
     FILE *f=fopen("machine-awakening.sfc","rb");
     assert(f && fread(data,1,sizeof data,f)==sizeof data);
     fclose(f);
@@ -126,47 +127,24 @@ int main(int argc,char **argv){
             retro_run();
         }
         assert(ram[energy]==32);
-        if(film && levels%2){
-            char file[32];
-            snprintf(file,sizeof file,"film%d.raw",(levels+1)/2);
-            movie=fopen(file,"wb");
+        if(levels && (film || getenv("WINGS") || getenv("CHECK_MILL") || getenv("CHECK_SHAFT") || getenv("CHECK_BEATWAY"))){
+            unsigned char before[64];
+            memcpy(before,ram+symbol("mix"),levels*8+8);
             ram[symbol("puzzle")]=ram[symbol("volley")]=ram[symbol("recovery")]=0;
             ram[symbol("powered")]=ram[symbol("doorOpen")]=1;
             ram[x]=216;ram[x+1]=1;
-            int cinema=symbol("cinema"),duration=0;
-            keys=0;
-            for(int j=0;j<470;j++){retro_run();duration+=!!ram[cinema];}
-            fclose(movie);
-            assert(duration>=416 && !ram[cinema]);
-        }
-        if(levels==3 && getenv("CHECK_BEATWAY")){
-            unsigned char before[32];
-            // The fixture skips the acceleration puzzle and its timed exit.
-            ram[symbol("puzzle")]=0;
-            ram[symbol("volley")]=0;ram[symbol("recovery")]=0;ram[symbol("powered")]=1;
-            ram[symbol("doorOpen")]=1;ram[x]=216;ram[x+1]=1;
-            memcpy(before,ram+symbol("mix"),32);
-            keys=128;
-            for(int j=0;j<600 && !ram[symbol("course")];j++) retro_run();
-            crossBeatway(ram,1);
-            assert(!memcmp(before,ram+symbol("mix"),32));
-        }
-        if(levels==2 && getenv("CHECK_SHAFT")){
-            unsigned char before[24];
-            // The fixture skips the foundry puzzle and its timed exit.
-            ram[symbol("puzzle")]=0;
-            ram[symbol("volley")]=0;ram[symbol("recovery")]=0;ram[symbol("powered")]=1;
-            ram[symbol("doorOpen")]=1;ram[x]=216;ram[x+1]=1;
-            memcpy(before,ram+symbol("mix"),24);
-            keys=128;
-            for(int j=0;j<600 && !ram[symbol("course")];j++) retro_run();
-            crossShaft(ram,1);
-            assert(!memcmp(before,ram+symbol("mix"),24));
-        }
-        if(levels==1 && getenv("CHECK_MILL")){
-            keys=128;
-            for(int j=0;j<600 && !ram[symbol("course")];j++) retro_run();
-            crossMill(ram,1);
+            if(getenv("RECORD")){
+                char file[32];sprintf(file,"route%d.raw",levels);
+                movie=fopen(file,"wb");
+                sprintf(file,"route%d.pcm",levels);audio=fopen(file,"wb");
+            }
+            runWings(ram,levels);
+            assert(!memcmp(before,ram+symbol("mix"),levels*8+8));
+            assert(save[2]==levels+1);
+            if(getenv("RECORD")){fclose(movie);movie=NULL;fclose(audio);audio=NULL;}
+            if(levels==1)crossMill(ram,1);
+            if(levels==2)crossShaft(ram,1);
+            if(levels==3)crossBeatway(ram,1);
         }
     }
     retro_unload_game();

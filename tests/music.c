@@ -14,7 +14,7 @@ static unsigned char score[8][8] = {
 };
 
 int main(void){
-    static char data[1048576];
+    static char data[2097152];
     FILE *f=fopen("machine-awakening.sfc","rb");
     assert(f && fread(data,1,sizeof data,f)==sizeof data);
     fclose(f);

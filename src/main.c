@@ -49,6 +49,8 @@ static u8 tracks, walking, nodes;
 static s16 rise;
 static u8 secrets, marked, strikes;
 static u8 editing, draft, cursor, previewOff;
+static u16 routeId,baseHazard;
+static u8 pickups;
 static u8 course, nextCourse, clearTime;
 static u16 lastPiece;
 static void resetTunnel(void);
@@ -521,6 +523,7 @@ static void section(u16 next, u16 index)
         oamSetVisible(id, OBJ_HIDE);
     room = next;
     partIndex = index;
+    if (course>=11) baseHazard=routeId*9+index*3;
     layers = 0;
     if (course)
     {
@@ -809,11 +812,23 @@ static void enterRoom(u16 next)
         if (course)
         {
             u16 k;
+            u8 *pages=0;
             bank=course==10?8:16;
+            if (course>=11)
+            {
+                routeId=course-11;
+                bank=pathWorld[routeId]*8;
+                pages=pathData(routeId);
+            }
             // Each route has three map/HUD pairs, an OBJ atlas and a completion HUD.
             for (k=0;k<3;k++)
             {
-                if (course==9)
+                if (course>=11)
+                {
+                    dmaCopyVram(pages+k*6144,0x3000+k*2048,4096);
+                    dmaCopyVram(pages+k*6144+4096,0x5000+k*1024,2048);
+                }
+                else if (course==9)
                 {
                     dmaCopyVram(&drive+k*6144,0x3000+k*2048,4096);
                     dmaCopyVram(&drive+k*6144+4096,0x5000+k*1024,2048);
@@ -844,7 +859,12 @@ static void enterRoom(u16 next)
                     dmaCopyVram(&tunnel+k*6144+4096,0x5000+k*1024,2048);
                 }
             }
-            if (course==9)
+            if (course>=11)
+            {
+                dmaCopyVram(&beatway+20480,0x0400,3072);
+                dmaCopyVram(pages+18432,0x6000,2048);
+            }
+            else if (course==9)
             {
                 dmaCopyVram(&beatway+20480,0x0400,3072);
                 dmaCopyVram(&drive+18432,0x6000,2048);
@@ -1659,7 +1679,8 @@ static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
         speed = -45;
         grace = buffer = 0;
     }
-    if (course>=9) shopMove();
+    if (course>=11) routeForce();
+    else if (course>=9) shopMove();
     else if (course>=7) beatControl(pressed);
     if (course==3 || course==4) millForce();
     y += speed;
@@ -1808,7 +1829,20 @@ int main(void)
             if (clearTime==39) spcEffect(8,14,0x98);
             if (!--clearTime || (pressed & KEY_START))
             {
-                if (course==9 || course==10)
+                if (course>=11)
+                {
+                    u16 world=pathWorld[routeId];
+                    if (!pathEnd[routeId]) nextCourse=course+1;
+                    else
+                    {
+                        checkpoint();
+                        room=(world+1)*3;
+                        if (!(room%6)) film(room/6);
+                        if (world<=3) nextCourse=2+world*2;
+                    }
+                    enterRoom(nextCourse?4:world*3+4);
+                }
+                else if (course==9 || course==10)
                 {
                     if (course==10) { bank=0; checkpoint(); }
                     nextCourse=course==9?10:2;
@@ -1886,7 +1920,7 @@ int main(void)
             drawRoom();
             continue;
         }
-        if (course>=9 && shopEdit(pressed))
+        if ((course==9 || course==10) && shopEdit(pressed))
         {
             tunnelStep();
             drawRoom();
@@ -1938,20 +1972,15 @@ int main(void)
         {
             if (course)
             {
-                clearTime=65;
+                clearTime=(course>=11 && pathEnd[routeId])?160:65;
                 spcEffect(4,9,0xa8);
                 drawRoom();
                 heroPose=HERO_START;
                 continue;
             }
-            if (room==3) nextCourse=9;
-            else checkpoint();
-            if (room == 6 || room == 12 || room == 18 || room == 24)
-                film(room / 6);
-            if (room==6) nextCourse=4;
-            if (room==9) nextCourse=6;
-            if (room==12) nextCourse=8;
-            enterRoom(nextCourse ? 4 : room + 1);
+            pickups=0;
+            nextCourse=room==3?9:pathStart[bank/8-1];
+            enterRoom(4);
             continue;
         }
         drawRoom();

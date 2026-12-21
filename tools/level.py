@@ -322,7 +322,9 @@ def screen(end):
         write(cells, 10, 18, 'START ИГРАТЬ', 1)
         write(cells, 3, 22, 'A ПОЛОСА  B ЛИНИЯ  X ЯРУСЫ', 1)
         write(cells, 5, 24, 'SELECT ПУЛЬС', 1)
-        write(cells, 24, 24, '3.8')
+        # Rotate the six for 3.9 without displacing a glyph from the full HUD bank.
+        write(cells, 24, 24, '3.6')
+        cells[24][26] |= 0xc000
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 5, 20, 'Y', 1)
         write(cells, 7, 20, 'СТУДИЯ ПОСЛЕ 1 УРОВНЯ')
@@ -489,6 +491,8 @@ def generate(tile, palette):
     beatway.generate(layout,write,Room,tile,asm,header)
     import workshop
     workshop.generate(layout,write,Room,tile,asm,header)
+    import routes
+    routes.generate(layout,write,Room,asm,header)
     title.generate(maps[0], GLYPHS, tile, palette, asm, header)
     depth.generate(asm,header)
     lighting.generate(asm,header)

@@ -31,7 +31,7 @@ static int symbol(char *name){
 // The extended route stops at the switch to show the completed skyline.
 int main(void){
     if(getenv("CAPTURE")){ movie=fopen("service.raw","wb"); audio=fopen("service.pcm","wb"); }
-    static char data[1048576];
+    static char data[2097152];
     FILE *f=fopen("machine-awakening.sfc","rb");
     assert(f && fread(data,1,sizeof data,f)==sizeof data);
     fclose(f);
