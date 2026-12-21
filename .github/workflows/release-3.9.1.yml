@@ -1,0 +1,27 @@
+name: Publish Machine Awakening Beat Lab 3.9.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.9.1.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '6d0ea8d1584d08acca4361f859f406c956be3b2d' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6d0ea8d1584d08acca4361f859f406c956be3b2d
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.9.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 6d0ea8d1584d08acca4361f859f406c956be3b2d
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.9.1.sfc
+          cp "roms/$rom" "$rom"
+          echo "5243fd370b75b9e300874f6c231929fa19fea4aaab11491f9a1e10e77986fea0  $rom" | sha256sum --check
+          gh release create v3.9.1 "$rom" screenshots/edges-v3.9.1.png --target "$SOURCE" --title "Пробуждение машины 3.9.1" --notes "Исправлено мерцание механизмов на правом краю экрана. На сравнении слева версия 3.9, справа 3.9.1."
