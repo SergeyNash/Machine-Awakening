@@ -1,0 +1,28 @@
+name: Publish Machine Awakening Beat Lab 3.9
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.9.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '65c97d327d0b46aadd0780d5d555b41fcd9566b4' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 65c97d327d0b46aadd0780d5d555b41fcd9566b4
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.9
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 65c97d327d0b46aadd0780d5d555b41fcd9566b4
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.9.sfc
+          cp "roms/$rom" "$rom"
+          echo "b8749c93da47d5d70ec14665b84d2e990e6095798537fece17952da3fc5b98ab  $rom" | sha256sum --check
+          echo "ab7a62d04cc5b7eed25a953a8cfeb20f22645beb93b07aad93a796b54152a00f  screenshots/worlds-v3.9.mp4" | sha256sum --check
+          gh release create v3.9 "$rom" screenshots/worlds-v3.9.png screenshots/worlds-v3.9.mp4 --target "$SOURCE" --title "Пробуждение машины 3.9" --notes "54 новые секции в семи мирах. ROM 2 МиБ. [Управление](https://github.com/$GH_REPO/blob/$SOURCE/README.md)"
