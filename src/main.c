@@ -45,9 +45,10 @@ static s16 farDeck;
 static u16 tick, otherTick, room, phase;
 static s16 first, second, pitLeft, pitRight, deckY, deckWidth;
 static u8 tracks, walking, nodes;
-// 1 = standalone practice, 2 = transfer to the reactor after checkpoint.
+// Route pairs 1..8 use odd IDs for practice. 9 and 10 extend world one.
 static s16 rise;
 static u8 secrets, marked, strikes;
+static u8 editing, draft, cursor;
 static u8 course, nextCourse, clearTime;
 static u16 lastPiece;
 static void resetTunnel(void);
@@ -737,7 +738,7 @@ static void enterRoom(u16 next)
     REG_COLDATA = 0xe0;
     if (course)
         dmaCopyVram(&robot_tiles+2048,0x0400,3072);
-    rise = marked = secrets = strikes = 0;
+    editing = rise = marked = secrets = strikes = 0;
     if (course>=7) REG_TM=0x17;
     course = nextCourse;
     nextCourse = clearTime = 0;
@@ -806,11 +807,21 @@ static void enterRoom(u16 next)
         if (course)
         {
             u16 k;
-            bank=16;
+            bank=course==10?8:16;
             // Each route has three map/HUD pairs, an OBJ atlas and a completion HUD.
             for (k=0;k<3;k++)
             {
-                if (course>=7)
+                if (course==9)
+                {
+                    dmaCopyVram(&drive+k*6144,0x3000+k*2048,4096);
+                    dmaCopyVram(&drive+k*6144+4096,0x5000+k*1024,2048);
+                }
+                else if (course==10)
+                {
+                    dmaCopyVram(&relay+k*6144,0x3000+k*2048,4096);
+                    dmaCopyVram(&relay+k*6144+4096,0x5000+k*1024,2048);
+                }
+                else if (course>=7)
                 {
                     dmaCopyVram(&beatway+k*6144,0x3000+k*2048,4096);
                     dmaCopyVram(&beatway+k*6144+4096,0x5000+k*1024,2048);
@@ -831,7 +842,17 @@ static void enterRoom(u16 next)
                     dmaCopyVram(&tunnel+k*6144+4096,0x5000+k*1024,2048);
                 }
             }
-            if (course>=7)
+            if (course==9)
+            {
+                dmaCopyVram(&beatway+20480,0x0400,3072);
+                dmaCopyVram(&drive+18432,0x6000,2048);
+            }
+            else if (course==10)
+            {
+                dmaCopyVram(&beatway+20480,0x0400,3072);
+                dmaCopyVram(&relay+18432,0x6000,2048);
+            }
+            else if (course>=7)
             {
                 dmaCopyVram(&beatway+20480,0x0400,3072);
                 dmaCopyVram(&beatway+18432,0x6000,2048);
@@ -1611,7 +1632,8 @@ static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
         speed = -45;
         grace = buffer = 0;
     }
-    if (course>=7) beatControl(pressed);
+    if (course>=9) shopMove();
+    else if (course>=7) beatControl(pressed);
     if (course==3 || course==4) millForce();
     y += speed;
     speed += 3;
@@ -1703,7 +1725,7 @@ int main(void)
                 setPaletteColor(14, RGB5(1,2,4));
             }
         }
-        if (course>=7 && !paused) REG_TM=(partIndex==2 && (pulse&2))?0x13:0x17;
+        if ((course==7 || course==8) && !paused) REG_TM=(partIndex==2 && (pulse&2))?0x13:0x17;
         scrollLevel();
         if (volley)
         {
@@ -1758,7 +1780,15 @@ int main(void)
             if (clearTime==52) spcEffect(6,14,0x98);
             if (clearTime==39) spcEffect(8,14,0x98);
             if (!--clearTime || (pressed & KEY_START))
-                enterRoom(course==8 ? 13 : course==6 ? 10 : (course==4 ? 7 : (course==2 ? 4 : 0)));
+            {
+                if (course==9 || course==10)
+                {
+                    if (course==10) { bank=0; checkpoint(); }
+                    nextCourse=course==9?10:2;
+                    enterRoom(4);
+                }
+                else enterRoom(course==8 ? 13 : course==6 ? 10 : (course==4 ? 7 : (course==2 ? 4 : 0)));
+            }
             continue;
         }
         if (!locked && (pressed & KEY_START))
@@ -1829,6 +1859,12 @@ int main(void)
             drawRoom();
             continue;
         }
+        if (course>=9 && shopEdit(pressed))
+        {
+            tunnelStep();
+            drawRoom();
+            continue;
+        }
         oldX = x;
         topA = pressTop(leadTick);
         topB = pressTop(otherTick);
@@ -1881,8 +1917,8 @@ int main(void)
                 heroPose=HERO_START;
                 continue;
             }
-            checkpoint();
-            if (room==3) nextCourse=2;
+            if (room==3) nextCourse=9;
+            else checkpoint();
             if (room == 6 || room == 12 || room == 18 || room == 24)
                 film(room / 6);
             if (room==6) nextCourse=4;

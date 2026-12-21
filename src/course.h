@@ -9,6 +9,7 @@ static void catchDeck(s16 previous,s16 left,s16 oldTop,s16 top,u8 ride);
 #include "mill.h"
 #include "shaft.h"
 #include "beatway.h"
+#include "workshop.h"
 
 static void resetTunnel(void)
 {
@@ -23,6 +24,7 @@ static void tunnelStep(void)
     u16 i;
     lastOrbit=tick;
     if (++tick==CYCLE) tick=0;
+    if (course>=9) { advanceClock(); shopStep(); return; }
     if (course>=7) { beatStep(); return; }
     advanceClock();
     sawX=128+(orbitX[tick]>>2);
@@ -53,6 +55,13 @@ static void tunnelStep(void)
         if (support==FAR_RIDE) x-=orbitX[tick]-orbitX[lastOrbit];
     }
     if (recovery) return;
+    if (course==2)
+    {
+        if (frameInBeat==4 && (mix[1]&bit[pulse&7])) instrument(1,0x64);
+        if (frameInBeat==10 && (mix[4]&bit[pulse&7])) instrument(4,0x64);
+        if (frameInBeat==16 && (mix[3]&bit[pulse&7])) instrument(3,0x60);
+        if (frameInBeat==21 && (mix[5]&bit[pulse&7])) instrument(5,0x60);
+    }
     // Keep the first press pattern in campaign play, even in the tunnel.
     if (!frameInBeat && (course==2 ? (mix[0] & bit[pulse&7]) : !(pulse&1)))
         spcEffect(4,0,0x78);
@@ -73,6 +82,7 @@ static u8 crosses(s16 left,s16 width)
 
 static u8 tunnelFloor(void)
 {
+    if (course>=9) { return partIndex!=1 || x+3<112 || x+13>400; }
     if (course>=7) { return partIndex || x+3<112 || x+13>256; }
     if (course>=5) { return shaftFloor(); }
     if (course>=3) return x+3<128 || x+13>(partIndex==2?248:288);
@@ -96,6 +106,7 @@ static void catchDeck(s16 previous,s16 left,s16 oldTop,s16 top,u8 ride)
 static void tunnelLand(s16 previous)
 {
     u16 i;
+    if (course>=9) { shopLand(previous); return; }
     if (course>=7) { beatLand(previous); return; }
     if (course>=5) { shaftLand(previous); return; }
     if (course>=3) { millLand(previous); return; }
@@ -126,6 +137,7 @@ static void tunnelLand(s16 previous)
 static u8 tunnelHit(void)
 {
     s16 top=y/8,feet=top+15;
+    if (course>=9) { return shopHit(); }
     if (course>=7) { return beatHit(); }
     if (course>=5) { return shaftHit(); }
     if (course>=3) return millHit();
@@ -150,6 +162,7 @@ static void tunnelDraw(void)
     s16 off=-(s16)(partIndex<<9);
     s16 left;
     u16 frame=(tick>>2)&3;
+    if (course>=9) { shopDraw(); return; }
     if (course>=7) { beatDraw(); return; }
     if (course>=5) { shaftDraw(); return; }
     if (course>=3) { millDraw(); return; }

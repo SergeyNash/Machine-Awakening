@@ -321,7 +321,7 @@ def screen(end):
         write(cells, 10, 18, 'START ИГРАТЬ', 1)
         write(cells, 3, 22, 'A ПОЛОСА  B ЛИНИЯ  X ЯРУСЫ', 1)
         write(cells, 5, 24, 'SELECT ПУЛЬС', 1)
-        write(cells, 24, 24, '3.6')
+        write(cells, 24, 24, '3.7')
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 5, 20, 'Y', 1)
         write(cells, 7, 20, 'СТУДИЯ ПОСЛЕ 1 УРОВНЯ')
@@ -477,6 +477,8 @@ def generate(tile, palette):
     shaft.generate(layout,write,Room,tile,asm,header)
     import beatway
     beatway.generate(layout,write,Room,tile,asm,header)
+    import workshop
+    workshop.generate(layout,write,Room,tile,asm,header)
     title.generate(maps[0], GLYPHS, tile, palette, asm, header)
     depth.generate(asm,header)
     lighting.generate(asm,header)
