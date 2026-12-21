@@ -1,0 +1,27 @@
+name: Publish Machine Awakening Beat Lab 4.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-4.1.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'b6e4beb53056863d19a7334dcf6211731f523cb5' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b6e4beb53056863d19a7334dcf6211731f523cb5
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v4.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: b6e4beb53056863d19a7334dcf6211731f523cb5
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v4.1.sfc
+          cp "roms/$rom" "$rom"
+          echo "e7d034bae4dd999940d35b1e57a4fc2d6b4989e97c651044c6e5640064a07795  $rom" | sha256sum --check
+          gh release create v4.1 "$rom" screenshots/intro-v4.1.png screenshots/intro-v4.1.mp4 --target "$SOURCE" --title "Пробуждение машины 4.1 · Четыре удара" --notes "Шесть сцен от лица Маши. Для просмотра выберите первый узел. START во время показа пропускает весь пролог. Сохранения 4.0 совместимы."
