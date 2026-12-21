@@ -1,0 +1,30 @@
+name: Publish Machine Awakening Beat Lab 3.4
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.4.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'a9481337ee395bd6313c1d26f4342cca0151cba9' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a9481337ee395bd6313c1d26f4342cca0151cba9
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.4
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: a9481337ee395bd6313c1d26f4342cca0151cba9
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.4.sfc
+          clip=mill-v3.4.mp4
+          cp "roms/$rom" "$rom"
+          cp "screenshots/$clip" "$clip"
+          echo "adadcd6be7900f2cbb1cced44fe9e249ff5634879f57a0a147f0475fe80909d0  $rom" | sha256sum --check
+          echo "9b96437842e40dde746081af04da4b952e1d3db9eecc704d4cddfa6729b9847a  $clip" | sha256sum --check
+          gh release create v3.4 "$rom" "$clip" --target "$SOURCE" --title "Пробуждение машины 3.4" --notes "SNES · Промышленная линия между реактором и литейной. Для тренировки нажми B в главном меню. [Кадры](https://github.com/$GH_REPO/blob/$SOURCE/screenshots/mill-v3.4.png) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
