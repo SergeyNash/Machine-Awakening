@@ -1,0 +1,30 @@
+name: Publish Machine Awakening Beat Lab 3.6
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.6.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'e20c585497ea70b436cffb242d8c69546da484ae' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e20c585497ea70b436cffb242d8c69546da484ae
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.6
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: e20c585497ea70b436cffb242d8c69546da484ae
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.6.sfc
+          clip=beatway-v3.6.mp4
+          cp "roms/$rom" "$rom"
+          cp "screenshots/$clip" "$clip"
+          echo "0a69a0623905240d46373ac19fcd146320c80fd37cdc2e995f63349729c052fa  $rom" | sha256sum --check
+          echo "0f19a6508d5aab35bc0d6c05fe187068d4744bde3146a372003651c504af8367  $clip" | sha256sum --check
+          gh release create v3.6 "$rom" "$clip" --target "$SOURCE" --title "Пробуждение машины 3.6" --notes "SNES · Пульс. Платформы в такт, стена на два удара и погоня. Для тренировки нажми SELECT в главном меню. [Кадры](https://github.com/$GH_REPO/blob/$SOURCE/screenshots/beatway-v3.6.png) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
