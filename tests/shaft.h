@@ -1,7 +1,7 @@
 static void crossShaft(unsigned char *ram,int campaign){
     int mode=symbol("course"),cx=symbol("x"),cy=symbol("y"),room=symbol("room");
     int recovery=symbol("recovery"),support=symbol("support"),done=symbol("clearTime");
-    int rise=symbol("rise"),secret=symbol("secrets"),mark=symbol("marked");
+    int rise=symbol("rise"),mark=symbol("marked");
     int reverse=!!getenv("REVERSE"),edge=5,returning=0,cam=symbol("camera"),prev=-1,oldRise=0;
     int low=!!getenv("LOW"),finish=0,back=0,max=0,failed=0,fail=!!getenv("FALL");
     for(int n=0;n<2000;n++,frames++){
@@ -11,17 +11,17 @@ static void crossShaft(unsigned char *ram,int campaign){
         if(!ram[mode] || r<4){retro_run();continue;}
         assert(ram[mode]==(campaign?6:5));
         if(ram[done]){
-            assert(ram[secret]==(low?0:3) && ram[mark]==5);
+            assert(ram[mark]==5);
             finish=1;
         }
         if(finish){retro_run();continue;}
-        if(getenv("TRACE") && n%5==0)fprintf(stderr,"%d %d %d %d %d %d %d\n",frames,r,x,y,s,ram[secret],ram[rise]);
+        if(getenv("TRACE") && n%5==0)fprintf(stderr,"%d %d %d %d %d %d %d\n",frames,r,x,y,s,ram[mark],ram[rise]);
         if(ram[rise]>max)max=ram[rise];
         if(ram[recovery]){
             if(!fail || r!=6 || failed==2){fprintf(stderr,"hit %d %d %d\n",r,x,y);abort();}
             failed=1;retro_run();continue;
         }
-        if(failed==1){assert(x==256 && ram[secret]==(low?0:3));failed=2;}
+        if(failed==1){assert(x==256);failed=2;}
         keys=128;
         if(reverse){
             int scroll=(r-4)*512+(short)(ram[cam]+256*ram[cam+1]);

@@ -64,8 +64,6 @@ static void shopStep(void)
     }
     if (editing) return;
     if (frameInBeat==7 && course==10 && (mix[1]&pos)) instrument(1,0x62);
-    if (frameInBeat==10 && (mix[3]&pos)) instrument(3,0x60);
-    if (frameInBeat==21 && (mix[5]&pos)) instrument(5,0x60);
     if (frameInBeat==13 && (mix[6]&pos)) instrument(6,0x64);
     if (frameInBeat==18 && (mix[2]&pos)) instrument(2,0x60);
     if (!frameInBeat && partIndex==2 && !(pulse&3)) spcEffect(7,12,0x8c);
@@ -89,16 +87,10 @@ static void shopMove(void)
 static void shopLand(s16 prev)
 {
     u16 i,start=course==9?0:7;
-    s16 cache=course==9?152:40;
     if (partIndex!=1) return;
     for (i=start;i<start+7;i++)
         catchDeck(prev,shopX[i],shopY[i],shopY[i],GROUND);
     if (course==10) catchDeck(prev,32,128,128,GROUND);
-    if (crosses(cache,16) && y/8<=(course==9?48:112) && y/8>=(course==9?26:90) && !mix[course==9?3:5])
-    {
-        mix[course==9?3:5]=course==9?0x22:0x88;
-        spcEffect(9,14,0xb0);
-    }
 }
 static u8 shopHit(void)
 {
@@ -126,7 +118,6 @@ static void shopDraw(void)
         W(352,96+i*16,98)
     }
     off+=512;
-    if (!mix[course==9?3:5]) { W((course==9?152:40),(course==9?46:110),102) }
     off+=512;
     if (course==9)
     {
@@ -147,8 +138,6 @@ static void shopDraw(void)
     if (!editing)
     {
         id=rhythmRow(id,limit,mask,1);
-        part(id,camera+8,17,mix[3]?102:104); id+=4;
-        part(id,camera+24,17,mix[5]?102:104); id+=4;
     }
     else for (i=0;i<limit;i++)
     {

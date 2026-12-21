@@ -47,10 +47,9 @@ static s16 first, second, pitLeft, pitRight, deckY, deckWidth;
 static u8 tracks, walking, nodes;
 // Route pairs 1..8 use odd IDs for practice. 9 and 10 extend world one.
 static s16 rise;
-static u8 secrets, marked, strikes;
+static u8 marked, strikes;
 static u8 editing, draft, cursor, previewOff;
 static u16 routeId,baseHazard;
-static u8 pickups;
 static u8 course, nextCourse, clearTime;
 static u16 lastPiece;
 static void resetTunnel(void);
@@ -768,7 +767,7 @@ static void enterRoom(u16 next)
     REG_COLDATA = 0xe0;
     if (course)
         dmaCopyVram(&robot_tiles+2048,0x0400,3072);
-    editing = rise = marked = secrets = strikes = 0;
+    editing = rise = marked = strikes = 0;
     if (course>=7) REG_TM=0x17;
     course = nextCourse;
     nextCourse = clearTime = 0;
@@ -2027,7 +2026,6 @@ int main(void)
                 heroPose=HERO_START;
                 continue;
             }
-            pickups=0;
             nextCourse=room==3?9:pathStart[bank/8-1];
             enterRoom(4);
             continue;

@@ -65,5 +65,5 @@ static void workshop(unsigned char *ram){
     assert(failed==fail && seen==63 && ram[mode]==2);
     unsigned char *save=retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
     assert(save[2]==1 && !memcmp(save+3,ram+mix,8));
-    assert(ram[mix+1]==85 && ram[mix+4]==37 && ram[mix+3] && ram[mix+5]);
+    assert(ram[mix+1]==85 && ram[mix+4]==37 && !ram[mix+3] && !ram[mix+5]);
 }

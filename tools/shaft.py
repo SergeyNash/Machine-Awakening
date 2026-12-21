@@ -43,10 +43,6 @@ def generate(layout,write,Room,tile,asm,header):
             for x in (0,8):
                 ix=(t-64+x//8+y*2)*32
                 atlas[ix:ix+32]=tile([r[x:x+8] for r in rows[y:y+8]])
-    for t,color in [(72,'8'),(74,'7'),(76,'2')]:
-        def gem(d):
-            return '0' if d>7 else '1' if d>6 else color if d>4 or d<3 else '5' if t!=76 else '3'
-        icon(t,[''.join(gem(abs(x-7.5)+abs(y-7.5)) for x in range(16)) for y in range(16)])
     for t,c in [(96,'8'),(98,'7')]:
         icon(t,['0000111111110000','0001'+c*8+'1000','0011111111111100',
                 '0015555555555100','0015111111113100']+

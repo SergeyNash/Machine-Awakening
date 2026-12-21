@@ -64,13 +64,6 @@ def generate(layout,write,Room,tile,asm,header):
         for a,b,c in zip(digit,('0001','0010','0100','1000','0000'),('111','001','111','100','111')):
             rows+=['111'+(a+b+c).replace('1','5').replace('0','1')+'111']*2
         icon(t,rows+['0'*16]*3)
-    # The same two glyphs represent a module in the level and its HUD slot.
-    for t,c in [(102,'7'),(104,'3')]:
-        note=['0000000000000000','0000000000111100','0000000111cccc10',
-              '0000001ccccccc10','0000001cc1111100']+['0000001cc1000000']*4+[
-              '0001111cc1000000','001cccccc1000000','01c55cccc1000000',
-              '01cccccc10000000','001cccc100000000','0001111000000000','0000000000000000']
-        icon(t,[row.replace('c',c).replace('5','5' if t==102 else '3') for row in note])
     data.extend(atlas)
     assert len(data)==23552
     Path('build/beatway.bin').write_bytes(data)

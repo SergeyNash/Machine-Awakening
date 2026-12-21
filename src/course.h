@@ -74,8 +74,6 @@ static void tunnelStep(void)
     {
         if (frameInBeat==4 && (mix[1]&bit[pulse&7])) instrument(1,0x64);
         if (frameInBeat==10 && (mix[4]&bit[pulse&7])) instrument(4,0x64);
-        if (frameInBeat==16 && (mix[3]&bit[pulse&7])) instrument(3,0x60);
-        if (frameInBeat==21 && (mix[5]&bit[pulse&7])) instrument(5,0x60);
     }
     // Keep the first press pattern in campaign play, even in the tunnel.
     if (!frameInBeat && (course==2 ? (mix[0] & bit[pulse&7]) : !(pulse&1)))

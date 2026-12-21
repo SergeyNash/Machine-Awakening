@@ -12,7 +12,6 @@ static void routeStep(void)
     if (!frameInBeat && sounding) instrument(pathWorld[routeId],0xa0);
     if (frameInBeat>=3 && frameInBeat<=10 && (mix[bank+frameInBeat-3]&pos))
         instrument(frameInBeat-3,0x78);
-    if (frameInBeat==16 && (pickups&bit[(pulse&7)%3])) spcEffect(6+(pulse&3),14,0x70);
 }
 
 static u8 routeFloor(void)
@@ -44,11 +43,6 @@ static void routeLand(s16 prev)
     u16 j;
     for (j=baseHazard;j<baseHazard+3;j++)
         if (pathKind[j]==4) catchDeck(prev,pathCenter[j]-16,oldTide,tide,RIDING);
-    if (partIndex==1 && !(pickups&bit[routeId%3]) && crosses(432,16) && y/8<143)
-    {
-        pickups|=bit[routeId%3];
-        spcEffect(9,14,0xa0);
-    }
 }
 static u8 routeHit(void)
 {
@@ -125,13 +119,7 @@ static void routeDraw(void)
             else if (warn) { R(c-8,176,76) }
         }
     }
-    if (!(pickups&bit[routeId%3])) { R(432+512-(s16)partIndex*512,134,102) }
     id=rhythmRow(id,8,pathMask[routeId],1);
-    for(i=0;i<(pathWorld[routeId]<=3?2:3);i++)
-    {
-        u16 slot=(pathStart[pathWorld[routeId]-1]-11+i)%3;
-        R(camera+8+16*i,17,(pickups&bit[slot])?102:104)
-    }
 #undef R
     for(i=id;i<lastPiece;i+=4) oamSetVisible(i,OBJ_HIDE);
     lastPiece=id;
