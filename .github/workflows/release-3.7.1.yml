@@ -1,0 +1,27 @@
+name: Publish Machine Awakening Beat Lab 3.7.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.7.1.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'b73e7a83faf05a718b1a61f3c3bf44154db173f7' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b73e7a83faf05a718b1a61f3c3bf44154db173f7
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.7.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: b73e7a83faf05a718b1a61f3c3bf44154db173f7
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.7.1.sfc
+          cp "roms/$rom" "$rom"
+          echo "277ff8b19e8560634a8431c809c23478195ee6de634c7c80dda80dd06422b2c4  $rom" | sha256sum --check
+          gh release create v3.7.1 "$rom" screenshots/panels-v3.7.1.png --target "$SOURCE" --title "Пробуждение машины 3.7.1" --notes "Исправлены окна пультов Привод и Реле. [Управление](https://github.com/$GH_REPO/blob/$SOURCE/README.md)"
