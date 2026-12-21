@@ -1,0 +1,30 @@
+name: Publish Machine Awakening Beat Lab 3.7
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.7.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '0aa0b7f6912f0e46a64aff3bfbe0c6d3aabd644e' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0aa0b7f6912f0e46a64aff3bfbe0c6d3aabd644e
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.7
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 0aa0b7f6912f0e46a64aff3bfbe0c6d3aabd644e
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.7.sfc
+          clip=workshop-v3.7.mp4
+          cp "roms/$rom" "$rom"
+          cp "screenshots/$clip" "$clip"
+          echo "db9c6883541bf6e2c275a8452174e5dcb456948cb0c0170e6c3d24b623a139fd  $rom" | sha256sum --check
+          echo "730f8f25dc8b208cdc78415b1b126c479e435f8cf8aacb4ac4d4f4d9a3660cdc  $clip" | sha256sum --check
+          gh release create v3.7 "$rom" "$clip" --target "$SOURCE" --title "Пробуждение машины 3.7" --notes "SNES · Большой ремцех. Выбери первый мир и нажми START. [Кадры](https://github.com/$GH_REPO/blob/$SOURCE/screenshots/workshop-v3.7.png) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
