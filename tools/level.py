@@ -99,7 +99,7 @@ def write(cells, x, y, text, ink=0):
         cells[y][x+i] = 16 + ink*39 + bank.index(glyph)
 
 
-def layout(room, number):
+def layout(room, number, tunnel=False):
     zone = (number - 1) // 3
     cells = [[0]*64 for _ in range(32)]
     # Steel window bays, floor trusses and recessed maintenance lights.
@@ -185,6 +185,7 @@ def layout(room, number):
                 if q in (0,15):
                     for y in range(10,23):
                         cells[y][x]=inset if y%4 else bolt
+    if tunnel: return cells
     for x in range(room.left//8, room.right//8):
         for y in range(15, 28):
             cells[y][x] = 95 if y < 22 else 0
@@ -318,7 +319,8 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 10, 18, 'START ИГРАТЬ', 1)
-        write(cells, 14, 24, '3.2')
+        write(cells, 12, 22, 'A ПОЛОСА', 1)
+        write(cells, 14, 24, '3.3')
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 5, 20, 'Y', 1)
         write(cells, 7, 20, 'СТУДИЯ ПОСЛЕ 1 УРОВНЯ')
@@ -466,6 +468,8 @@ def rotors(tile, asm, header):
 def generate(tile, palette):
     maps = [screen(False)] + [layout(r, i) for i, r in enumerate(ROOMS, 1)] + [screen(True)]
     asm, header = [], []
+    import course
+    course.generate(layout,write,Room,tile,asm,header)
     title.generate(maps[0], GLYPHS, tile, palette, asm, header)
     depth.generate(asm,header)
     lighting.generate(asm,header)

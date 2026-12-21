@@ -45,6 +45,10 @@ static s16 farDeck;
 static u16 tick, otherTick, room, phase;
 static s16 first, second, pitLeft, pitRight, deckY, deckWidth;
 static u8 tracks, walking, nodes;
+// 1 = standalone practice, 2 = transfer to the reactor after checkpoint.
+static u8 course, nextCourse, clearTime;
+static u16 lastPiece;
+static void resetTunnel(void);
 static u8 rotorTick, wireHit, cityHit;
 static u16 farTick, delay;
 static u8 panelFlash;
@@ -515,6 +519,14 @@ static void section(u16 next, u16 index)
     room = next;
     partIndex = index;
     layers = 0;
+    if (course)
+    {
+        configure(0,0,0,0,0,0,0,0);
+        rows = puzzle = locked = playing = configured = hatches = volley = 0;
+        powered = doorOpen = 1;
+        lastPiece = 4;
+        return;
+    }
     if (room == 15) mix[bank+6] = 0x93;
     if (room == 17) mix[bank] = 0x45;
     if (room == 20) mix[bank+2] = 0x92;
@@ -694,7 +706,7 @@ static void cityFrame(void)
 {
     u16 goal = 0;
     if (finished) goal = 32;
-    else if (programmed || (locked && playing && (notes[0] || notes[1] || notes[2]))) goal = 16;
+    else if (course || programmed || (locked && playing && (notes[0] || notes[1] || notes[2]))) goal = 16;
     if (paused) return;
     if (energy < goal) energy++;
     else if (energy > goal) energy--;
@@ -721,6 +733,10 @@ static void enterRoom(u16 next)
     REG_HDMAEN = 0;
     REG_CGWSEL = REG_CGADSUB = REG_WOBJSEL = 0;
     REG_COLDATA = 0xe0;
+    if (course)
+        dmaCopyVram(&robot_tiles+2048,0x0400,3072);
+    course = nextCourse;
+    nextCourse = clearTime = 0;
     loadMap(next);
     // Keep instructions legible against moving highlights in every world.
     if (next && next < COMPLETE)
@@ -783,6 +799,19 @@ static void enterRoom(u16 next)
     downbeat();
     if (next && next < COMPLETE)
     {
+        if (course)
+        {
+            u16 k;
+            bank=16;
+            for (k=0;k<3;k++)
+            {
+                dmaCopyVram(&tunnel+k*6144,0x3000+k*2048,4096);
+                dmaCopyVram(&tunnel+k*6144+4096,0x5000+k*1024,2048);
+            }
+            dmaCopyVram(&tunnel+18432,0x0400,3072);
+            dmaCopyVram(&tunnel+21504,0x6000,2048);
+            resetTunnel();
+        }
         backdrop(bank >> 3);
         if (next == 1)
         {
@@ -888,7 +917,12 @@ static void choose(u16 keys)
         selected = selected == last ? 0 : selected+1;
     for (i = 0; i < 8; i++)
         part(128+4*i, 64+i*16, 104, i == selected ? 46 : (i <= last ? 42 : 40));
-    if ((keys & KEY_X) && archive[2])
+    if (keys & KEY_B)
+    {
+        nextCourse=1;
+        enterRoom(4);
+    }
+    else if ((keys & KEY_X) && archive[2])
     {
         for (i = 0; i < 64; i++) mix[i] = archive[i+3];
         nodes = archive[2];
@@ -937,6 +971,8 @@ static void scrollLevel(void)
         bgSetScroll(2, (world >> 2) & 255, 0);
     if (!room)
         bgSetMapPtr(1, 0x5800 + selected*1024, SC_32x32);
+    else if (clearTime)
+        bgSetMapPtr(1, 0x6000, SC_32x32);
     else if (paused)
         bgSetMapPtr(1, 0x7c00, SC_32x32);
     else if (locked && room == 1 && hint)
@@ -957,6 +993,8 @@ static void part(u16 id, s16 worldX, u16 screenY, u16 tile)
     oamSet(id, left & 511, screenY, (locked && id < 160) ? 2 : 3, 0, 0, tile, 0);
     oamSetEx(id, OBJ_SMALL, OBJ_SHOW);
 }
+
+#include "course.h"
 
 // The shafts and warning lamps stay in front. These particles use the
 // eight free OAM entries after the conveyor and scroll with their source.
@@ -1294,7 +1332,9 @@ static void drawRoom(void)
     else
         camera = target;
     // When approaching a bay, its moving deck is visible before entry.
-    if (room == 1 || room == 5)
+    if (course)
+        tunnelDraw();
+    else if (room == 1 || room == 5)
     {
         s16 nearDeck = 512 + (room == 1 ? 104 : 88) + travel(tick);
         for (i = 0; i < 2; i++)
@@ -1339,7 +1379,7 @@ static void drawRoom(void)
                 part(72 + i / 4, farDeck + i, deckY / SUBPIXELS + 16, 14);
         }
     }
-    drawTraps();
+    if (!course) drawTraps();
     if (recovery)
         pose = 6;
     else
@@ -1476,6 +1516,7 @@ static u8 hitBolt(void)
 
 static u8 solidFloor(void)
 {
+    if (course) return tunnelFloor();
     if (hatches)
     {
         if (x + 3 >= 144 && x + 13 <= 240)
@@ -1545,15 +1586,16 @@ static void moveRobot(u16 held, u16 pressed, s16 oldX, u16 topA, u16 topB)
             speed = 0;
         }
     }
+    if (course) tunnelLand(previousY);
     if (previousY <= FLOOR_Y && y >= FLOOR_Y && solidFloor())
     {
         support = GROUND;
         y = FLOOR_Y;
         speed = 0;
     }
-    if (!hatches && y > FLOOR_Y && (x + 3 < pitLeft || x + 13 > pitRight))
+    if (!course && !hatches && y > FLOOR_Y && (x + 3 < pitLeft || x + 13 > pitRight))
         x = x < (pitLeft + pitRight) / 2 ? pitLeft - 3 : pitRight - 13;
-    if (y >= 214 * SUBPIXELS || fieldContact() || pressContact(first, leadTick, oldX, topA) ||
+    if (y >= 214 * SUBPIXELS || (course && tunnelHit()) || fieldContact() || pressContact(first, leadTick, oldX, topA) ||
         pressContact(second, otherTick, oldX, topB) ||
         (volley && hitBolt() && y > 165 * SUBPIXELS))
     {
@@ -1667,6 +1709,14 @@ int main(void)
             }
             continue;
         }
+        if (clearTime)
+        {
+            if (clearTime==52) spcEffect(6,14,0x98);
+            if (clearTime==39) spcEffect(8,14,0x98);
+            if (!--clearTime || (pressed & KEY_START))
+                enterRoom(course==1 ? 0 : 4);
+            continue;
+        }
         if (!locked && (pressed & KEY_START))
         {
             paused = !paused;
@@ -1677,7 +1727,7 @@ int main(void)
         {
             if (pressed & KEY_SELECT)
             {
-                selected = bank >> 3;
+                if (!course) selected = bank >> 3;
                 REG_TM = 0x17;
                 enterRoom(0);
             }
@@ -1738,12 +1788,14 @@ int main(void)
         oldX = x;
         topA = pressTop(leadTick);
         topB = pressTop(otherTick);
-        advanceMachines();
+        if (course) tunnelStep();
+        else advanceMachines();
         if (recovery)
         {
             if (--recovery == 0)
             {
                 spawn(SPAWN_X);
+                if (course) resetTunnel();
                 camera = 0;
             }
         }
@@ -1772,7 +1824,16 @@ int main(void)
         }
         if (partIndex == 2 && powered && doorOpen && x >= DOOR_X + 8 && support == GROUND)
         {
+            if (course)
+            {
+                clearTime=65;
+                spcEffect(4,9,0xa8);
+                drawRoom();
+                heroPose=HERO_START;
+                continue;
+            }
             checkpoint();
+            if (room==3) nextCourse=2;
             if (room == 6 || room == 12 || room == 18 || room == 24)
                 film(room / 6);
             enterRoom(room + 1);
