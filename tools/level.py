@@ -81,7 +81,8 @@ def lettering(tile, backing="0"):
             for row in bytes.fromhex(glyph):
                 rows.append('0' + ''.join(color if row & (16 >> x) else '0'
                                           for x in range(5)) + '00')
-            data += tile([r.replace('0',backing) for r in rows + ['00000000']])
+            paper = '1' if color=='6' and glyph in [GLYPHS[d] for d in '5678'] else backing
+            data += tile([r.replace('0',paper) for r in rows + ['00000000']])
     return data
 
 
@@ -321,7 +322,7 @@ def screen(end):
         write(cells, 10, 18, 'START ИГРАТЬ', 1)
         write(cells, 3, 22, 'A ПОЛОСА  B ЛИНИЯ  X ЯРУСЫ', 1)
         write(cells, 5, 24, 'SELECT ПУЛЬС', 1)
-        write(cells, 23, 24, '3.7.1')
+        write(cells, 24, 24, '3.8')
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 5, 20, 'Y', 1)
         write(cells, 7, 20, 'СТУДИЯ ПОСЛЕ 1 УРОВНЯ')
@@ -399,7 +400,7 @@ def editor(i, hint=0, wing=None):
     if wing is None:
         write(cells,1,2,str((i-1)//3+1)+' '+SECTIONS[i-1])
     else:
-        write(cells,1,2,'РЕМЦЕХ   ПУЛЬТ',1)
+        write(cells,1,2,'1 РЕМЦЕХ')
     n = len(LANES[i])
     top, bottom = 5, 16+2*(n-1)
     for y in range(top,bottom+1):
@@ -413,7 +414,9 @@ def editor(i, hint=0, wing=None):
                   23:'ЛЮКИ И РАЗРЯД',24:'ПРОБУЖДЕНИЕ'})
     if wing is not None:
         write(cells,2,6,('ПРИВОД','РЕЛЕ')[wing],1)
-        label(cells,2,8,('ВЫБЕРИ 2 УДАРА','ВЫБЕРИ 3 УДАРА')[wing])
+        label(cells,2,8,('ВЫБЕРИ 2 УДАРА','ВКЛЮЧИ 3 ДОЛИ')[wing])
+        for k in range(8 if wing else 4):
+            (write if k>=4 else label)(cells,3+2*k if wing else 5+3*k,9,str(k+1))
     else:
         label(cells,2,6,title[i],'a')
         if n==1:
@@ -430,7 +433,7 @@ def editor(i, hint=0, wing=None):
                 label(cells,2,10+2*r,{'PRESS A':'П1','PRESS B':'П2','FLOOR A':'Л1','FLOOR B':'Л2','SHOT':'СТ','DOOR OPEN':'ДВ','LASER A':'1','LASER B':'2'}[name])
         if i in (7,10):
             label(cells,2,8,'П1 + РАЗРЯД' if i==7 else 'П2 + ЛАЗЕР')
-    for y,key1,act1,key2,act2 in [(bottom-3,'A','УДАР' if i==1 else 'ШАГ','Y','СЛУШАТЬ'),(bottom-1,'X','ГОТОВО','B','ВЫЙТИ')]:
+    for y,key1,act1,key2,act2 in [(bottom-3,'A','УДАР' if i==1 and wing is None else 'ШАГ','Y','СЛУШАТЬ'),(bottom-1,'X','ГОТОВО','B','ВЫЙТИ')]:
         label(cells,3,y,act1,'c' if key1=='X' else '6')
         label(cells,11,y,act2)
         for x,key in ((2,key1),(10,key2)):

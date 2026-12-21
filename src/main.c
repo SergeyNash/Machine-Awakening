@@ -624,7 +624,9 @@ static void showFilm(u8 *data, u16 bytes)
         if (!frameInBeat)
         {
             if (room == 6)
+            {
                 setPaletteColor(11, (mix[0] & bit[pulse & 7]) ? RGB5(31,30,20) : RGB5(5,10,16));
+            }
             bgSetMapPtr(0, 0x5000 + ((pulse & 3) << 10), SC_32x32);
             if (room != 6 && (pulse & 7) < 4)
                 spcEffect(2, 13, pulse & 1 ? 0x70 : 0xa0);
@@ -873,6 +875,27 @@ static void enterRoom(u16 next)
             {
                 dmaCopyVram(&tunnel+18432,0x0400,3072);
                 dmaCopyVram(&tunnel+21504,0x6000,2048);
+            }
+            // Copy original editor counters into unused workshop slots 34..37.
+            if (course==9)
+            {
+                dmaCopyVram(&robot_tiles+3264,0x840,64);
+                dmaCopyVram(&robot_tiles+3776,0x940,64);
+                dmaCopyVram(&robot_tiles+3328,0x860,64);
+                dmaCopyVram(&robot_tiles+3840,0x960,64);
+                dmaCopyVram(&robot_tiles+3392,0x880,64);
+                dmaCopyVram(&robot_tiles+3904,0x980,64);
+            }
+            if (course==10)
+            {
+                dmaCopyVram(&robot_tiles+3456,0x840,64);
+                dmaCopyVram(&robot_tiles+3968,0x940,64);
+                dmaCopyVram(&robot_tiles+3520,0x860,64);
+                dmaCopyVram(&robot_tiles+4032,0x960,64);
+                dmaCopyVram(&robot_tiles+4096,0x880,64);
+                dmaCopyVram(&robot_tiles+4608,0x980,64);
+                dmaCopyVram(&robot_tiles+4160,0x8a0,64);
+                dmaCopyVram(&robot_tiles+4672,0x9a0,64);
             }
             resetTunnel();
         }

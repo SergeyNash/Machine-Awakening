@@ -71,6 +71,19 @@ int main(int argc,char **argv){
     input[700]=512;
     input[800]=2;
     input[950]=input[1000]=8;
+    // Record a full interlude, with no skip input. For later scenes the
+    // existing section fixture below supplies the pre-scene world state.
+    int film=getenv("FILM")!=NULL;
+    if(film && !levels){
+        movie=fopen("film0.raw","wb");
+        for(frames=0;frames<660;frames++){
+            keys=frames==180?8:0;
+            retro_run();
+        }
+        assert(ram[room]==1);
+        fclose(movie);
+        retro_unload_game();retro_deinit();return 0;
+    }
     for(frames=0;frames<1060;frames++){
         keys=input[frames];
         retro_run();
@@ -113,6 +126,19 @@ int main(int argc,char **argv){
             retro_run();
         }
         assert(ram[energy]==32);
+        if(film && levels%2){
+            char file[32];
+            snprintf(file,sizeof file,"film%d.raw",(levels+1)/2);
+            movie=fopen(file,"wb");
+            ram[symbol("puzzle")]=ram[symbol("volley")]=ram[symbol("recovery")]=0;
+            ram[symbol("powered")]=ram[symbol("doorOpen")]=1;
+            ram[x]=216;ram[x+1]=1;
+            int cinema=symbol("cinema"),duration=0;
+            keys=0;
+            for(int j=0;j<470;j++){retro_run();duration+=!!ram[cinema];}
+            fclose(movie);
+            assert(duration>=416 && !ram[cinema]);
+        }
         if(levels==3 && getenv("CHECK_BEATWAY")){
             unsigned char before[32];
             // The fixture skips the acceleration puzzle and its timed exit.

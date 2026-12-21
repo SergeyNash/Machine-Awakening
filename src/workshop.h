@@ -110,7 +110,7 @@ static u8 shopHit(void)
 }
 static void shopDraw(void)
 {
-    u16 i,id=4,gear=64+2*((tick>>2)&3);
+    u16 i,id=4,count=0,gear=64+2*((tick>>2)&3);
     u8 limit=course==9?4:8,mask=editing?draft:shopMask();
     s16 off=-(s16)(partIndex<<9),goal=114-y/8;
     if (goal<0) goal=0;
@@ -148,11 +148,24 @@ static void shopDraw(void)
 #undef W
     for (i=0;i<limit;i++)
     {
-        s16 left=camera+(editing?(limit==4?32:16):120)+i*(editing && limit==4?24:16);
-        part(id,left,editing?80:25,(mask&bit[i])?72:96); id+=4;
-        if ((!editing || !previewOff) && (pulse&(limit-1))==i) { part(id,left,editing?66:38,78); id+=4; }
-        if (editing && i==cursor) { part(id,left,89,76); id+=4; }
+        s16 left=camera+(editing?(limit==4?36:20):120)+i*(editing && limit==4?24:16);
+        u16 selectedTile=(i==cursor)?44:40;
+        if (mask&bit[i]) { count++; selectedTile+=2; }
+        if (editing)
+        {
+            part(id,left,80,selectedTile); id+=4;
+            if (!previewOff && (pulse&(limit-1))==i)
+            {
+                part(id,left+3,97,166); id+=4;
+            }
+        }
+        else
+        {
+            part(id,left,25,(mask&bit[i])?72:96); id+=4;
+            if ((pulse&(limit-1))==i) { part(id,left,38,78); id+=4; }
+        }
     }
+    if (editing) { part(id,camera+128,48,132+count*2); id+=4; }
     for (i=id;i<lastPiece;i+=4) oamSetVisible(i,OBJ_HIDE);
     lastPiece=id;
 }
