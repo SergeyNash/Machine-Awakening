@@ -3,6 +3,10 @@ from pathlib import Path
 from struct import pack
 from course import sprites
 
+def steps(hud,write,n):
+    for i in range(n):
+        write(hud,(20+3*i if n==4 else 16+2*i),1,str(i+1))
+
 def generate(layout,write,Room,tile,asm,header):
     data=bytearray()
     for i,name in enumerate(('ТАКТ','БАС','БЕГ')):
@@ -10,6 +14,7 @@ def generate(layout,write,Room,tile,asm,header):
         hud=[[95]*32 for _ in range(32)]
         write(hud,1,2,'ПУЛЬС',1)
         write(hud,9,2,str(i+1)+'/3 '+name,1)
+        steps(hud,write,4)
         if i==0:
             for y in range(24,28):
                 cells[y][14:32]=[95]*18
@@ -53,6 +58,13 @@ def generate(layout,write,Room,tile,asm,header):
     icon(132,[''.join('1' if abs(x-k)<2 else '5' if x==k+2 else
                       '3' if y in (0,15) else '8' if (x+y)%8<4 else '2'
                       for x in range(16)) for k in (8,7,6,5,7,9,10,9,8,7,6,5,6,7,8,8)])
+    # The same two glyphs represent a module in the level and its HUD slot.
+    for t,c in [(102,'7'),(104,'3')]:
+        note=['0000000000000000','0000000000111100','0000000111cccc10',
+              '0000001ccccccc10','0000001cc1111100']+['0000001cc1000000']*4+[
+              '0001111cc1000000','001cccccc1000000','01c55cccc1000000',
+              '01cccccc10000000','001cccc100000000','0001111000000000','0000000000000000']
+        icon(t,[row.replace('c',c).replace('5','5' if t==102 else '3') for row in note])
     data.extend(atlas)
     assert len(data)==23552
     Path('build/beatway.bin').write_bytes(data)

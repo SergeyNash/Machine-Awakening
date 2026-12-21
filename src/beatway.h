@@ -137,11 +137,7 @@ static void beatDraw(void)
         }
     }
 #undef NOTE
-    for (i=0;i<4;i++)
-    {
-        part(id,camera+176+16*i,14,i==(pulse&3)?(flash?76:72):96);
-        id+=4;
-    }
+    id=rhythmRow(id,4,bit[pulse&3],flash);
     for (i=id;i<lastPiece;i+=4) oamSetVisible(i,OBJ_HIDE);
     lastPiece=id;
 }

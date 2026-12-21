@@ -126,10 +126,8 @@ static void shopDraw(void)
         W(352,96+i*16,98)
     }
     off+=512;
-    W(24,176,72)
-    if (!mix[course==9?3:5]) { W((course==9?152:40),(course==9?46:110),((tick&8)?72:76)) }
+    if (!mix[course==9?3:5]) { W((course==9?152:40),(course==9?46:110),102) }
     off+=512;
-    W(24,176,72)
     if (course==9)
     {
         if (waveX>=64) { W(waveX,176,110) }
@@ -146,23 +144,21 @@ static void shopDraw(void)
     }
     else if (mask&bit[(pulse+1)&(limit-1)]) { W(317,176,76) }
 #undef W
-    for (i=0;i<limit;i++)
+    if (!editing)
     {
-        s16 left=camera+(editing?(limit==4?36:20):120)+i*(editing && limit==4?24:16);
+        id=rhythmRow(id,limit,mask,1);
+        part(id,camera+8,17,mix[3]?102:104); id+=4;
+        part(id,camera+24,17,mix[5]?102:104); id+=4;
+    }
+    else for (i=0;i<limit;i++)
+    {
+        s16 left=camera+(limit==4?36+i*24:20+i*16);
         u16 selectedTile=(i==cursor)?44:40;
         if (mask&bit[i]) { count++; selectedTile+=2; }
-        if (editing)
+        part(id,left,80,selectedTile); id+=4;
+        if (!previewOff && (pulse&(limit-1))==i)
         {
-            part(id,left,80,selectedTile); id+=4;
-            if (!previewOff && (pulse&(limit-1))==i)
-            {
-                part(id,left+3,97,166); id+=4;
-            }
-        }
-        else
-        {
-            part(id,left,25,(mask&bit[i])?72:96); id+=4;
-            if ((pulse&(limit-1))==i) { part(id,left,38,78); id+=4; }
+            part(id,left+3,97,166); id+=4;
         }
     }
     if (editing) { part(id,camera+128,48,132+count*2); id+=4; }

@@ -25,6 +25,8 @@ static void runWings(unsigned char *ram,int w){
             abort();
         }
         keys=128;
+        if(w==1 && b==3 && x==400)keys=129;
+        if(w==1 && b==6)assert(ram[symbol("pickups")]&1);
         for(int i=b;i<b+3;i++){
             int k=ram[kind+i*2],c=ram[center+i*2]+256*ram[center+i*2+1],d=c-x;
             if((k==0||k==10||k==8) && d==38)keys=129;

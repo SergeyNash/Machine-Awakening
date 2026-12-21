@@ -1,4 +1,5 @@
 """Repair shop wings. Map ledges and collision data share coordinates."""
+from beatway import steps
 from pathlib import Path
 from struct import pack
 
@@ -12,8 +13,8 @@ def generate(layout,write,Room,tile,asm,header):
         for i in range(3):
             cells=layout(Room('TUNNEL'),(4 if wing else 7)+i,True)
             hud=[[95]*32 for _ in range(32)]
-            write(hud,1,2,'РЕМЦЕХ',1)
-            write(hud,9,2,('ПРИВОД ','РЕЛЕ ')[wing]+str(i+1),1)
+            steps(hud,write,8 if wing else 4)
+            write(hud,1,1,('ПРИВОД ','РЕЛЕ ')[wing]+str(i+1),1)
             for y in range(28,32): cells[y]=[95]*64
             if not i:
                 write(cells,1,10,'X ПУЛЬТ',1)

@@ -340,9 +340,13 @@ static void monitor(void)
             mask += 2;
         if (notes[2] & bit[i])
             mask += 4;
-        part(160+i*4, camera+64+i*16, 29, mask < 5 ? 70+mask*2 : 96+(mask-5)*2);
+        if (rows==1)
+            part(160+i*4,camera+64+i*16,29,(beat==i?44:40)+(mask?2:0));
+        else
+            part(160+i*4, camera+64+i*16, 29, mask < 5 ? 70+mask*2 : 96+(mask-5)*2);
     }
-    part(268, camera+64+beat*16, 26, 68);
+    if (rows==1) oamSetVisible(268,OBJ_HIDE);
+    else part(268, camera+64+beat*16, 26, 68);
 }
 
 // Only the first row and editor controls are live at the SERVICE panel.

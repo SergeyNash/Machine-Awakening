@@ -125,11 +125,12 @@ static void routeDraw(void)
             else if (warn) { R(c-8,176,76) }
         }
     }
-    if (!(pickups&bit[routeId%3])) { R(432+512-(s16)partIndex*512,134,72) }
-    for(i=0;i<8;i++)
+    if (!(pickups&bit[routeId%3])) { R(432+512-(s16)partIndex*512,134,102) }
+    id=rhythmRow(id,8,pathMask[routeId],1);
+    for(i=0;i<(pathWorld[routeId]<=3?2:3);i++)
     {
-        R(camera+124+i*16,14,(pathMask[routeId]&bit[i])?72:96)
-        if ((pulse&7)==i) { R(camera+124+i*16,23,78) }
+        u16 slot=(pathStart[pathWorld[routeId]-1]-11+i)%3;
+        R(camera+8+16*i,17,(pickups&bit[slot])?102:104)
     }
 #undef R
     for(i=id;i<lastPiece;i+=4) oamSetVisible(i,OBJ_HIDE);

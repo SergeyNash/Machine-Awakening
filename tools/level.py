@@ -325,7 +325,7 @@ def screen(end):
         # Rotate the six for 3.9 without displacing a glyph from the full HUD bank.
         write(cells, 24, 24, '3.6')
         cells[24][26] |= 0xc000
-        write(cells, 27, 24, '.1')
+        write(cells, 27, 24, '.2')
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 5, 20, 'Y', 1)
         write(cells, 7, 20, 'СТУДИЯ ПОСЛЕ 1 УРОВНЯ')

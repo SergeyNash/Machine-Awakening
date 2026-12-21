@@ -3,7 +3,7 @@ import numpy as np
 
 video = np.memmap('course.raw', mode='r', dtype='<u2').reshape(-1,224,256)
 sound = np.fromfile('course.pcm','<i2').astype(float).reshape(-1,2)
-lit = (video[:,20,179:243:16] == 0xfca3).any(axis=1)
+lit = (video[:,20,157:253:24] == 0xfca3).any(axis=1)
 edges = np.flatnonzero(lit & ~np.roll(lit,1))
 periods = np.diff(edges)
 assert set(periods) == {16,20,26} and len(edges)>35

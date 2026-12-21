@@ -8,6 +8,19 @@ static u8 crosses(s16 left,s16 width);
 static void catchDeck(s16 previous,s16 left,s16 oldTop,s16 top,u8 ride);
 #include "mill.h"
 #include "shaft.h"
+// Shared editor tiles: orange frame = current step, turquoise = active.
+static u16 rhythmRow(u16 id,u8 n,u8 mask,u8 flash)
+{
+    u16 i;
+    for (i=0;i<n;i++)
+    {
+        u16 t=(i==(pulse&(n-1)) && flash)?44:40;
+        if (mask&bit[i]) t+=2;
+        part(id,camera+(n==4?156+i*24:124+i*16),16,t);
+        id+=4;
+    }
+    return id;
+}
 #include "beatway.h"
 #include "workshop.h"
 #include "routes.h"
