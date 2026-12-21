@@ -1,0 +1,27 @@
+name: Publish Machine Awakening Beat Lab 3.9.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.9.2.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'faf87fc6e1478b17e60c1a916a246b09409293f2' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: faf87fc6e1478b17e60c1a916a246b09409293f2
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.9.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: faf87fc6e1478b17e60c1a916a246b09409293f2
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.9.2.sfc
+          cp "roms/$rom" "$rom"
+          echo "432773b15fb053b0bb1c1696a4672c1c5709fb584df7457f4af01947cd6ff564  $rom" | sha256sum --check
+          gh release create v3.9.2 "$rom" screenshots/rhythm-v3.9.2.png --target "$SOURCE" --title "Пробуждение машины 3.9.2" --notes "Единая шкала ритма и счётчик музыкальных находок."
