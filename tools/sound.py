@@ -45,6 +45,12 @@ def neon(t):
             .28*sin(phase*1.005)+.16*sin(phase*2))*exp(-9*t)
 
 
+def drive(t):
+    # Plucked fifth pair with a decaying pick transient and soft clipping.
+    p = tau*(82.5*t + .04*(1-exp(-95*t)))
+    return .78*tanh(2.6*(sin(p)+.71*sin(1.5*p)+.29*sin(3*p)))*exp(-9*t)
+
+
 samples = [
     synth("heartbeat", .26, lambda t: exp(-13*t) * sin(tau*(49*t + 2*(1-exp(-85*t))))),
     synth("machinery", .09, iron),
@@ -62,6 +68,7 @@ samples = [
     synth("hat", .09, lambda t: (.66*iron(t)+.34*sin(29000*t)*exp(-40*t))),
     synth("idle", .49, lambda t: (.38*sin(tau*110*t)+.18*sin(tau*223*t))*min(1,t*20)),
     synth("neon", .25, neon),
+    synth("drive", .27, drive),
 ]
 header = bytearray(192)
 struct.pack_into("<4s26s2x8H6B", header, 0, b"IMPM", b"pulse", 2, 0, len(samples),

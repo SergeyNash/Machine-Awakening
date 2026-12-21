@@ -180,6 +180,8 @@ static void instrument(u8 id, u8 volume)
         spcEffect(pitch, voice[id], volume + pan[id]);
 }
 
+#include "music.h"
+
 // A single clock drives the cursor, collision state and note attacks.
 static void advanceClock(void)
 {
@@ -198,7 +200,7 @@ static u8 localScore(void)
 
 static void soundtrack(u8 arrangement)
 {
-    u8 id, match, active, pos, note;
+    u8 id, match, active, pos;
     if (!room) return;
     active = room != COMPLETE && puzzle && (locked ? playing : configured);
     // Draft rows loop at the panel width. Saved lanes have eight bits.
@@ -244,20 +246,7 @@ static void soundtrack(u8 arrangement)
             instrument(id, id == 0 ? 0xb0 : 0x80);
         return;
     }
-    // Bass answers the press; the second section adds offbeat hats.
-    if (frameInBeat == 13 && !(mix[bank+6]) && room != CONDUCTOR &&
-        room != 12 && (mix[bank] & pos))
-        instrument(6, 0x80);
-    if (frameInBeat == 19 && (partIndex || room == COMPLETE) && (pulse & 1))
-        spcEffect(6, 12, 0x56);
-    if (frameInBeat == 16 && (finished || room == COMPLETE))
-    {
-        note = theme[bank*2+pulse];
-        if (note)
-            spcEffect(note, 14, (pulse & 1) ? 0x79 : 0x8a);
-    }
-    if (frameInBeat == 23 && !(pulse & 3) && (partIndex == 2 || room == COMPLETE))
-        spcEffect(pulse < 8 ? 4 : 3, 9, 0x58);
+    if (room == COMPLETE || finished) band(1);
 }
 
 // Eight selectors and eight columns of the recorded score on SYSTEM ONLINE.
@@ -790,7 +779,7 @@ static void enterRoom(u16 next)
     bank = next == COMPLETE ? (nodes-1)*8 : 0;
     while (next > 3 && next < COMPLETE && bank < 56 && next > 3 + (bank >> 3)*3)
         bank += 8;
-    finished = programmed = 0;
+    gain = finished = programmed = 0;
     downbeat();
     if (next && next < COMPLETE)
     {
@@ -1451,6 +1440,7 @@ static void advanceMachines(void)
         spcEffect(5, 1, 0x78);
     if (puzzle)
         soundtrack(0);
+    if (!locked) band(0);
 }
 
 static void beatLights(u16 time, u8 entry, u16 color)
@@ -1580,7 +1570,7 @@ int main(void)
     spcBoot();
     spcSetBank(&SOUNDBANK__);
     spcStop();
-    for (i = 0; i < 15; i++)
+    for (i = 0; i < 16; i++)
         spcLoadEffect(i);
     setMode(BG_MODE1, 0);
     bgInitTileSet(0, &room_tiles, &room_palette, 0,
@@ -1736,6 +1726,7 @@ int main(void)
             for (id = 0; id < 3; id++)
                 edited[id] = notes[id];
             col = lane = 0;
+            gain = 0;
             locked = 1;
             playing = 0;
             rewindScore();

@@ -45,6 +45,7 @@ int main(void){
     assert(retro_load_game(&rom));
     unsigned char *ram=retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
     int room=symbol("room"), recovery=symbol("recovery");
+    int gain=symbol("gain");
     static const int inputs[][2]={
         {0,0}, {180,8}, {181,0}, {210,8}, {211,0}, {260,2}, {261,0},
         {310,1}, {311,0}, {340,128}, {341,0}, {355,128}, {356,0},
@@ -79,6 +80,10 @@ int main(void){
             (int16_t)(ram[px]+256*ram[px+1]-ram[camera]-256*ram[camera+1]),
             (ram[py]+256*ram[py+1])/8,ram[shown]);
         assert(ram[room]>=1 && ram[room]<=4);
+        if(frames>=260 && frames<900) assert(!ram[gain]);
+        if(frames==1160) assert(ram[gain]==5);
+        if(frames==1690) assert(ram[gain]==6);
+        if(extended && frames==1880) assert(ram[gain]==8);
         if(frames==255 || frames==390) assert(ram[energy]==0);
         if(frames==480) assert(ram[energy]==16);
         if(extended && (frames==548 || frames==640)) assert(ram[energy]==0);
