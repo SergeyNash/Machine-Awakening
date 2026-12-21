@@ -1,0 +1,27 @@
+name: Publish Machine Awakening Beat Lab 3.8
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.8.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '77a17d3f31c5af98c87843f002fbc35e5c63f190' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 77a17d3f31c5af98c87843f002fbc35e5c63f190
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.8
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 77a17d3f31c5af98c87843f002fbc35e5c63f190
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.8.sfc
+          cp "roms/$rom" "$rom"
+          echo "91b545e7e332c78a31a62896d2087950d8c4b224614cf842f42fa51f95127bc2  $rom" | sha256sum --check
+          gh release create v3.8 "$rom" screenshots/panels-v3.8.png screenshots/story-v3.8.png --target "$SOURCE" --title "Пробуждение машины 3.8" --notes "Четыре удара. Пять сюжетных сцен и исходный стиль пультов. Кадры story содержат финал. [Управление](https://github.com/$GH_REPO/blob/$SOURCE/README.md)"
