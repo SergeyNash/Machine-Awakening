@@ -7,14 +7,25 @@ static u8 shopEdit(u16 keys)
     {
         if (!(keys&KEY_Y)) return 0;
         draft=mix[course==9?1:4];
-        cursor=0;
+        cursor=previewOff=0;
         editing=1;
         return 1;
     }
-    if (keys&KEY_A) editing=0;
+    if (keys&KEY_A) { editing=0; return 1; }
+    if (keys&KEY_X)
+    {
+        previewOff^=1;
+        if (!previewOff) downbeat();
+    }
     if (keys&KEY_RIGHT) cursor=(cursor+1)&(limit-1);
     if (keys&KEY_LEFT) cursor=(cursor+limit-1)&(limit-1);
-    if (keys&KEY_B) draft^=bit[cursor];
+    if (keys&KEY_B)
+    {
+        for (i=0;i<limit;i++) if (draft&bit[i]) count++;
+        if (!(draft&bit[cursor]) && count>=(course==9?2:3))
+            spcEffect(2,3,0x88);
+        else draft^=bit[cursor];
+    }
     if (keys&KEY_SELECT) draft=0;
     if (keys&KEY_Y)
     {
@@ -33,7 +44,7 @@ static u8 shopEdit(u16 keys)
 
 static u8 shopMask(void)
 {
-    if (editing) return draft;
+    if (editing) return previewOff?0:draft;
     return mix[course==9?1:4];
 }
 static u8 shopOpen(void)
@@ -100,7 +111,7 @@ static u8 shopHit(void)
 static void shopDraw(void)
 {
     u16 i,id=4,gear=64+2*((tick>>2)&3);
-    u8 limit=course==9?4:8,mask=shopMask();
+    u8 limit=course==9?4:8,mask=editing?draft:shopMask();
     s16 off=-(s16)(partIndex<<9),goal=114-y/8;
     if (goal<0) goal=0;
     if (goal>32) goal=32;
@@ -137,10 +148,10 @@ static void shopDraw(void)
 #undef W
     for (i=0;i<limit;i++)
     {
-        s16 left=camera+(editing?32:120)+i*16;
-        part(id,left,editing?51:25,(mask&bit[i])?72:96); id+=4;
-        if ((pulse&(limit-1))==i) { part(id,left,editing?32:38,78); id+=4; }
-        if (editing && i==cursor) { part(id,left,64,76); id+=4; }
+        s16 left=camera+(editing?(limit==4?32:16):120)+i*(editing && limit==4?24:16);
+        part(id,left,editing?80:25,(mask&bit[i])?72:96); id+=4;
+        if ((!editing || !previewOff) && (pulse&(limit-1))==i) { part(id,left,editing?66:38,78); id+=4; }
+        if (editing && i==cursor) { part(id,left,89,76); id+=4; }
     }
     for (i=id;i<lastPiece;i+=4) oamSetVisible(i,OBJ_HIDE);
     lastPiece=id;

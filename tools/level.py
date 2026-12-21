@@ -321,7 +321,7 @@ def screen(end):
         write(cells, 10, 18, 'START ИГРАТЬ', 1)
         write(cells, 3, 22, 'A ПОЛОСА  B ЛИНИЯ  X ЯРУСЫ', 1)
         write(cells, 5, 24, 'SELECT ПУЛЬС', 1)
-        write(cells, 24, 24, '3.7')
+        write(cells, 23, 24, '3.7.1')
         write(cells, 8, 15, '1 2 3 4 5 6 7 8')
         write(cells, 5, 20, 'Y', 1)
         write(cells, 7, 20, 'СТУДИЯ ПОСЛЕ 1 УРОВНЯ')
@@ -394,9 +394,12 @@ def terminal(cells):
         cells[21+j//2][5+j%2] = art(pattern)
 
 
-def editor(i, hint=0):
+def editor(i, hint=0, wing=None):
     cells = [[95]*32 for _ in range(32)]
-    write(cells,1,2,str((i-1)//3+1)+' '+SECTIONS[i-1])
+    if wing is None:
+        write(cells,1,2,str((i-1)//3+1)+' '+SECTIONS[i-1])
+    else:
+        write(cells,1,2,'РЕМЦЕХ   ПУЛЬТ',1)
     n = len(LANES[i])
     top, bottom = 5, 16+2*(n-1)
     for y in range(top,bottom+1):
@@ -408,21 +411,25 @@ def editor(i, hint=0):
     title.update({13:'ОТЛИВ',14:'ДВА ПРЕССА',16:'ДВА ЛАЗЕРА',18:'ЛЮКИ И СТРЕЛЫ',
                   19:'ЦЕПЬ',21:'РАЗРЯД И ДВЕРЬ',22:'ЛАЗЕРЫ И СТРЕЛЫ',
                   23:'ЛЮКИ И РАЗРЯД',24:'ПРОБУЖДЕНИЕ'})
-    label(cells,2,6,title[i],'a')
-    if n==1:
-        prompts = ('ВЫБЕРИ 2 УДАРА','ДОБАВЬ 1 УДАР','НАЖМИ X ДЛЯ ИГРЫ')
-        label(cells,2,8,prompts[hint] if i==1 else 'ВКЛЮЧИ 3 ДОЛИ')
-        for k in range(4):
-            label(cells,5+3*k,9,str(k+1))
+    if wing is not None:
+        write(cells,2,6,('ПРИВОД','РЕЛЕ')[wing],1)
+        label(cells,2,8,('ВЫБЕРИ 2 УДАРА','ВЫБЕРИ 3 УДАРА')[wing])
     else:
-        if i not in (7,10):
-            cue = {14:'ЛЕНТА НАЗАД',16:'ОБА ЛАЗЕРА ВКЛ',19:'П1 + РАЗРЯД',21:'СТ + РАЗРЯД',
-                   22:'ОБА ЛАЗЕРА ВКЛ',23:'Л1 + РАЗРЯД',24:'П2 + ЛАЗЕР'}
-            label(cells,2,8,cue.get(i,'ЗАПОЛНИ СТРОКИ'))
-        for r,(name,_) in enumerate(LANES[i]):
-            label(cells,2,10+2*r,{'PRESS A':'П1','PRESS B':'П2','FLOOR A':'Л1','FLOOR B':'Л2','SHOT':'СТ','DOOR OPEN':'ДВ','LASER A':'1','LASER B':'2'}[name])
-    if i in (7,10):
-        label(cells,2,8,'П1 + РАЗРЯД' if i==7 else 'П2 + ЛАЗЕР')
+        label(cells,2,6,title[i],'a')
+        if n==1:
+            prompts = ('ВЫБЕРИ 2 УДАРА','ДОБАВЬ 1 УДАР','НАЖМИ X ДЛЯ ИГРЫ')
+            label(cells,2,8,prompts[hint] if i==1 else 'ВКЛЮЧИ 3 ДОЛИ')
+            for k in range(4):
+                label(cells,5+3*k,9,str(k+1))
+        else:
+            if i not in (7,10):
+                cue = {14:'ЛЕНТА НАЗАД',16:'ОБА ЛАЗЕРА ВКЛ',19:'П1 + РАЗРЯД',21:'СТ + РАЗРЯД',
+                       22:'ОБА ЛАЗЕРА ВКЛ',23:'Л1 + РАЗРЯД',24:'П2 + ЛАЗЕР'}
+                label(cells,2,8,cue.get(i,'ЗАПОЛНИ СТРОКИ'))
+            for r,(name,_) in enumerate(LANES[i]):
+                label(cells,2,10+2*r,{'PRESS A':'П1','PRESS B':'П2','FLOOR A':'Л1','FLOOR B':'Л2','SHOT':'СТ','DOOR OPEN':'ДВ','LASER A':'1','LASER B':'2'}[name])
+        if i in (7,10):
+            label(cells,2,8,'П1 + РАЗРЯД' if i==7 else 'П2 + ЛАЗЕР')
     for y,key1,act1,key2,act2 in [(bottom-3,'A','УДАР' if i==1 else 'ШАГ','Y','СЛУШАТЬ'),(bottom-1,'X','ГОТОВО','B','ВЫЙТИ')]:
         label(cells,3,y,act1,'c' if key1=='X' else '6')
         label(cells,11,y,act2)
@@ -433,7 +440,7 @@ def editor(i, hint=0):
             for bits in bytes.fromhex(GLYPHS[key]):
                 rows.append(ink + ''.join('1' if bits & (16 >> k) else ink for k in range(5)) + ink*2)
             cells[y][x] = art(rows + [ink*8])
-    if i == 1:
+    if i == 1 and wing is None:
         for x in range(19,ROOMS[i-1].press//8):
             cells[9][x]=art(['00000000']*3+['44444444']*2+['00000000']*3)
         cells[9][ROOMS[i-1].press//8]=art(['000cc000','00cccc00','0cc11cc0','cc1111cc','cc1111cc','0cc11cc0','00cccc00','000cc000'])
@@ -552,6 +559,9 @@ def generate(tile, palette):
         counts = [n for _, n in lanes] + [0]*3
         header.append(f'    case {i}: rows = {len(lanes)}; need[0] = {counts[0]}; need[1] = {counts[1]}; need[2] = {counts[2]}; break;')
     header += ['    default: rows = 0;', '    }', '}']
+    for wing,name in enumerate(('drive','relay')):
+        with Path('build/'+name+'.bin').open('ab') as out:
+            out.write(editor(1,wing=wing))
     rotors(tile, asm, header)
     Path('build/maps.inc').write_text('\n'.join(asm)+'\n')
     Path('build/level.h').write_text('\n'.join(header)+'\n')

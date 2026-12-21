@@ -48,7 +48,7 @@ static u8 tracks, walking, nodes;
 // Route pairs 1..8 use odd IDs for practice. 9 and 10 extend world one.
 static s16 rise;
 static u8 secrets, marked, strikes;
-static u8 editing, draft, cursor;
+static u8 editing, draft, cursor, previewOff;
 static u8 course, nextCourse, clearTime;
 static u16 lastPiece;
 static void resetTunnel(void);
@@ -846,11 +846,13 @@ static void enterRoom(u16 next)
             {
                 dmaCopyVram(&beatway+20480,0x0400,3072);
                 dmaCopyVram(&drive+18432,0x6000,2048);
+                dmaCopyVram(&drive+20480,0x6400,2048);
             }
             else if (course==10)
             {
                 dmaCopyVram(&beatway+20480,0x0400,3072);
                 dmaCopyVram(&relay+18432,0x6000,2048);
+                dmaCopyVram(&relay+20480,0x6400,2048);
             }
             else if (course>=7)
             {
@@ -1037,6 +1039,8 @@ static void scrollLevel(void)
         bgSetMapPtr(1, 0x6000, SC_32x32);
     else if (paused)
         bgSetMapPtr(1, 0x7c00, SC_32x32);
+    else if (editing)
+        bgSetMapPtr(1, 0x6400, SC_32x32);
     else if (locked && room == 1 && hint)
         bgSetMapPtr(1, hint == 1 ? 0x6c00 : 0x7000, SC_32x32);
     else

@@ -17,9 +17,6 @@ def generate(layout,write,Room,tile,asm,header):
             for y in range(28,32): cells[y]=[95]*64
             if not i:
                 write(cells,1,10,'X ПУЛЬТ',1)
-                write(cells,1,12,'A УДАР   X ПУСК',1)
-                write(cells,1,14,('2 УДАРА','3 УДАРА')[wing],1)
-                write(cells,1,16,'B НАЗАД',1)
                 write(cells,22,10,'ВОРОТА',1)
             elif i==1:
                 for y in range(24,28): cells[y][14:50]=[95]*36

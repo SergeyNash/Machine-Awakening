@@ -24,6 +24,18 @@ static void workshop(unsigned char *ram){
                 static int seq[]={2,1,128,128,1,2,128,128,128,1,2};
                 if(!started)started=n;
                 int a=n-started;
+                if(getenv("PANEL")){
+                    // Audition toggle, discard one change and reopen with a clean draft.
+                    if(a<36){
+                        keys=a==0?2:a==4?1:a==8||a==12?512:a==16?256:0;
+                        if(a==10)assert(ram[symbol("previewOff")]);
+                        if(a==14)assert(!ram[symbol("previewOff")]);
+                        if(a==20)assert(!ram[edit] && !ram[mix+(m==9?1:4)]);
+                        retro_run();continue;
+                    }
+                    a-=36;
+                    if(a==2)assert(ram[edit] && !ram[symbol("draft")]);
+                }
                 keys=a%12==0 && a/12<11?seq[a/12]:0;
                 if(m==10 && a==60)keys=0;
                 assert(a<200);
