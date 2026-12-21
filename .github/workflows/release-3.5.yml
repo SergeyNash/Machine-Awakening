@@ -1,0 +1,30 @@
+name: Publish Machine Awakening Beat Lab 3.5
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-3.5.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '57a95a6d19fb3cc149672937233d796e7a08c006' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 57a95a6d19fb3cc149672937233d796e7a08c006
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v3.5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 57a95a6d19fb3cc149672937233d796e7a08c006
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v3.5.sfc
+          clip=shaft-v3.5.mp4
+          cp "roms/$rom" "$rom"
+          cp "screenshots/$clip" "$clip"
+          echo "f1ae71e7b1c990af33c0da2c9e1b88bad6ad6a4a854692a7e152cc99d60d6db3  $rom" | sha256sum --check
+          echo "b8407370154c13453ed0509e9ef37ca69290e14e2e32ab8258f1adbb72e01f2d  $clip" | sha256sum --check
+          gh release create v3.5 "$rom" "$clip" --target "$SOURCE" --title "Пробуждение машины 3.5" --notes "SNES · Ярусы между литейной и разгоном. Для тренировки нажми X в главном меню. [Кадры](https://github.com/$GH_REPO/blob/$SOURCE/screenshots/shaft-v3.5.png) · [Инструкция](https://github.com/$GH_REPO/blob/$SOURCE/README.md) · [Проверки](https://github.com/$GH_REPO/blob/$SOURCE/RELEASE.md)"
