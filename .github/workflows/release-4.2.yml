@@ -1,0 +1,27 @@
+name: Publish Machine Awakening Beat Lab 4.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-4.2.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == 'd5c7c8737dfbff587669c18238356081e2061951' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d5c7c8737dfbff587669c18238356081e2061951
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v4.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: d5c7c8737dfbff587669c18238356081e2061951
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v4.2.sfc
+          cp "roms/$rom" "$rom"
+          echo "e93ecda6f3482a973b89cc0d2d90a49ac09246d7ad495f01fbcf5462c5b621b0  $rom" | sha256sum --check
+          gh release create v4.2 "$rom" screenshots/ascent-v4.2.png screenshots/pulse-v4.2.mp4 --target "$SOURCE" --title "Пробуждение машины 4.2 · Восхождение" --notes "Шесть новых панорам и карта этажей. В Басе нажмите A или B на двух разных долях. Тренировка Пульса доступна по SELECT в меню."
