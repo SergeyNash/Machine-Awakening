@@ -1,0 +1,27 @@
+name: Publish Machine Awakening Beat Lab 4.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-4.3.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '23531c132907c10b87fe0fbac9de4aa85c957a06' && github.repository == 'SergeyNash/Machine-Awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 23531c132907c10b87fe0fbac9de4aa85c957a06
+          persist-credentials: false
+      - name: Verify the tested ROM and attach it to v4.3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: SergeyNash/Machine-Awakening
+          SOURCE: 23531c132907c10b87fe0fbac9de4aa85c957a06
+        run: |
+          set -euo pipefail
+          rom=machine-awakening-v4.3.sfc
+          cp "roms/$rom" "$rom"
+          echo "2804305401cd45fd6942642737eead62750621d961d85efc540db3bfa0eccf82  $rom" | sha256sum --check
+          gh release create v4.3 "$rom" screenshots/path-v4.3.png screenshots/path-v4.3.mp4 --target "$SOURCE" --title "Пробуждение машины 4.3 · Путь наверх" --notes "Карты города и этажей. SELECT открывает карту во время движения. L и R меняют вид, B возвращает в игру."
