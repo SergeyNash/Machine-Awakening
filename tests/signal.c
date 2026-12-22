@@ -47,7 +47,7 @@ int main(int argc,char **argv){
     struct retro_game_info rom={realpath("machine-awakening.sfc",NULL),data,sizeof data,NULL};
     assert(retro_load_game(&rom));
     for(frames=0;frames<1060;frames++){
-        keys=(frames==180||frames==210)?8:(frames==260||frames==755)?2:frames==420?512:0;
+        keys=(frames==180||frames==210||frames==230)?8:(frames==260||frames==755)?2:frames==420?512:0;
         for(int i=0;i<4;i++){
             if(frames==290+30*i && pattern[i]=='1') keys=1;
             if(frames==305+30*i && i<3) keys=128;

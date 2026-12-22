@@ -1049,6 +1049,8 @@ static void checkpoint(void)
     consoleCopySram(archive, 69);
 }
 
+#include "navigation.h"
+
 static void choose(u16 keys)
 {
     u16 i;
@@ -1081,6 +1083,7 @@ static void choose(u16 keys)
             skipFilm=0;
             prologue();
         }
+        navigate(selected,0,0);
         enterRoom(1+selected*3);
     }
 }
@@ -1884,12 +1887,19 @@ int main(void)
                         if (!(room%6)) film(room/6);
                         if (world<=3) nextCourse=2+world*2;
                     }
+                    if (nextCourse)
+                    {
+                        clearTime=1;
+                        navigate(world,nextCourse>=11?nextCourse-pathStart[world-1]+1:3,0);
+                    }
                     enterRoom(nextCourse?4:world*3+4);
                 }
                 else if (course==9 || course==10)
                 {
                     if (course==10) { bank=0; checkpoint(); }
                     nextCourse=course==9?10:2;
+                    clearTime=1;
+                    navigate(0,course==9?2:3,0);
                     enterRoom(4);
                 }
                 else
@@ -1898,6 +1908,11 @@ int main(void)
                     enterRoom(course==8 ? 13 : course==6 ? 10 : (course==4 ? 7 : (course==2 ? 4 : 0)));
                 }
             }
+            continue;
+        }
+        if (!locked && !editing && ((!paused && (pressed&KEY_SELECT)) || (paused && (pressed&(KEY_L|KEY_R)))))
+        {
+            openRoute();
             continue;
         }
         if (!locked && (pressed & KEY_START))
@@ -1946,12 +1961,12 @@ int main(void)
             }
             pressed = 0;
         }
-        else if (puzzle && ((configured && (pressed & KEY_SELECT)) || ((pressed & KEY_Y) && x <= 56 && support == GROUND && !recovery)))
+        else if (puzzle && ((configured && (pressed & KEY_R)) || ((pressed & KEY_Y) && x <= 56 && support == GROUND && !recovery)))
         {
             u16 id;
             for (id = 4; id <= 360; id += 4)
                 oamSetVisible(id, OBJ_HIDE);
-            if (pressed & KEY_SELECT)
+            if (pressed & KEY_R)
             {
                 spawn(SPAWN_X);
                 camera = 0;
@@ -2027,6 +2042,7 @@ int main(void)
                 continue;
             }
             nextCourse=room==3?9:pathStart[bank/8-1];
+            navigate(bank>>3,1,0);
             enterRoom(4);
             continue;
         }

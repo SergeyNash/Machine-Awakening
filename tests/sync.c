@@ -63,7 +63,7 @@ int main(int argc, char **argv){
 
     int previous=0;
     for(frames=0;frames<1060;frames++){
-        keys=(frames==180||frames==210)?8:(frames==260||frames==755)?2:
+        keys=(frames==180||frames==210||frames==230)?8:(frames==260||frames==755)?2:
             (frames==310||frames==370)?1:(frames==340||frames==355||(inverted && frames==280))?128:frames==420?512:0;
         peak=0;
         retro_run();

@@ -73,9 +73,10 @@ def generate(layout,write,Room,tile,asm,header):
     for i in range(3):
         cells=layout(Room('TUNNEL'),7+i,True)
         hud=[[95]*32 for _ in range(32)]
-        write(hud,1,1,"1/8   2/8");write(hud,5,1,">",1)
-        write(hud,1,2,'ПОЛОСА',1)
-        write(hud,11,2,('1/3 ЦЕХ','2/3 МОСТ','3/3 ПАР')[i])
+        write(hud,1,1,'РЕМЦЕХ',1)
+        write(hud,10,1,str(i+10)+'/12')
+        write(hud,1,2,'КОНВЕЙЕР',1)
+        write(hud,10,2,('ЦЕХ','МОСТ','ПАР')[i])
         for a,b in ([],[(352,448)],[(112,248),(304,432)])[i]:
             for y in range(24,28):
                 cells[y][a//8:b//8]=[95]*((b-a)//8)
@@ -98,7 +99,7 @@ def generate(layout,write,Room,tile,asm,header):
     assets.extend(sprites(tile))
     assert len(assets)==3*6144+3072
     hud=[[95]*32 for _ in range(32)]
-    write(hud,8,2,'ПОЛОСА ПРОЙДЕНА',1)
+    write(hud,8,2,'КОНВЕЙЕР ЗАПУЩЕН',1)
     assets.extend(pack('<1024H',*(v|0x2000 for row in hud for v in row)))
     Path('build/course.bin').write_bytes(assets)
     asm.append('.section "tunnel" superfree\ntunnel:\n.incbin "build/course.bin"\n.ends')

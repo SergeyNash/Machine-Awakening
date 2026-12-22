@@ -95,7 +95,9 @@ def write(cells, x, y, text, ink=0):
             continue
         glyph = GLYPHS[char]
         if glyph not in bank:
-            assert len(bank) < 39, text
+            if len(bank)==39:
+                label(cells,x+i,y,char,"a" if ink else "6")
+                continue
             bank.append(glyph)
         cells[y][x+i] = 16 + ink*39 + bank.index(glyph)
 
@@ -222,9 +224,8 @@ def layout(room, number, tunnel=False):
     else:
         cells[20][54:57] = [15]*3
         cells[24][59:61] = [9, 9]
-    write(cells, 1, 2, str(zone+1)+"/8")
-    write(cells, 5, 2, ZONES[zone], 1)
-    write(cells, 15, 2, f'{(number-1)%3+1}/3 {SECTIONS[number-1]}')
+    write(cells, 1, 2, ZONES[zone], 1)
+    write(cells, 11, 2, f'{(number-1)%3+1}/12 {SECTIONS[number-1]}')
     if room.right - room.left > 64:
         for col in range(room.left//8, room.right//8):
             cells[26][col] = 96
@@ -320,7 +321,7 @@ def screen(end):
     else:
         write(cells, 8, 11, 'L             R', 1)
         write(cells, 10, 18, 'START ИГРАТЬ', 1)
-        write(cells, 3, 22, 'A ПОЛОСА  B ЛИНИЯ  X ЯРУСЫ', 1)
+        write(cells, 3, 22, 'A КОНВЕЙЕР B ЛИНИЯ X ЯРУСЫ', 1)
         write(cells, 5, 24, 'SELECT ПУЛЬС', 1)
         # Rotate the six for 3.9 without displacing a glyph from the full HUD bank.
         write(cells, 24, 24, '3.6')
@@ -401,9 +402,11 @@ def terminal(cells):
 def editor(i, hint=0, wing=None):
     cells = [[95]*32 for _ in range(32)]
     if wing is None:
-        write(cells,1,2,str((i-1)//3+1)+' '+SECTIONS[i-1])
+        write(cells,1,2,ZONES[(i-1)//3],1)
+        write(cells,11,2,str((i-1)%3+1)+'/12 '+SECTIONS[i-1])
     else:
-        write(cells,1,2,'1 РЕМЦЕХ')
+        write(cells,1,2,'РЕМЦЕХ',1)
+        write(cells,10,2,('4/12','7/12')[wing])
     n = len(LANES[i])
     top, bottom = 5, 16+2*(n-1)
     for y in range(top,bottom+1):
@@ -416,7 +419,7 @@ def editor(i, hint=0, wing=None):
                   19:'ЦЕПЬ',21:'РАЗРЯД И ДВЕРЬ',22:'ЛАЗЕРЫ И СТРЕЛЫ',
                   23:'ЛЮКИ И РАЗРЯД',24:'ПРОБУЖДЕНИЕ'})
     if wing is not None:
-        write(cells,2,6,('ПРИВОД','РЕЛЕ')[wing],1)
+        write(cells,2,6,('ЗАЛ ПРИВОДОВ','РЕЛЕЙНАЯ')[wing],1)
         label(cells,2,8,('ВЫБЕРИ 2 УДАРА','ВКЛЮЧИ 3 ДОЛИ')[wing])
         for k in range(8 if wing else 4):
             (write if k>=4 else label)(cells,3+2*k if wing else 5+3*k,9,str(k+1))
@@ -523,6 +526,7 @@ def generate(tile, palette):
     for current in range(8):
         panel=[row[:] for row in cells]
         for y in range(15,26): panel[y][3:29]=[0]*26
+        label(panel,10,15,'L R  КАРТА')
         for i,name in enumerate(ZONES):
             y=24-i
             write(panel,8,y,str(i+1)+'/8')

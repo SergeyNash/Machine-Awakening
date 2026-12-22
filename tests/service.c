@@ -48,9 +48,33 @@ int main(void){
     assert(retro_load_game(&rom));
     unsigned char *ram=retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
     int room=symbol("room"), recovery=symbol("recovery");
+    if(getenv("MAPS")){
+        int open=symbol("navOpen"),global=symbol("navGlobal"),clock=symbol("frameInBeat");
+        int frozen=0;
+        for(frames=0;frames<940;frames++){
+            keys=0;
+            if(frames==180||frames==210||frames==790||frames==900)keys=8;
+            if(frames==640)keys=4;
+            if(frames==680||frames==820)keys=1024;
+            if(frames==720)keys=2048;
+            if(frames==760||frames==860)keys=256;
+            retro_run();
+            if(frames==270)assert(ram[open] && ram[global]);
+            if(frames==480)assert(ram[open] && !ram[global]);
+            if(frames==620)assert(!ram[open] && ram[room]==1);
+            if(frames==650)frozen=ram[clock];
+            if(frames>=650 && frames<760)assert(ram[open] && ram[clock]==frozen);
+            if(frames==700)assert(ram[global]);
+            if(frames==740)assert(!ram[global]);
+            if(frames==840)assert(ram[open] && ram[symbol("paused")]);
+            if(frames==880)assert(!ram[open] && ram[symbol("paused")]);
+        }
+        assert(!ram[symbol("paused")] && !ram[open]);
+        puts("PASS maps");return 0;
+    }
     int gain=symbol("gain");
     static const int inputs[][2]={
-        {0,0}, {180,8}, {181,0}, {210,8}, {211,0}, {260,2}, {261,0},
+        {0,0}, {180,8}, {181,0}, {210,8}, {211,0}, {230,8}, {231,0}, {260,2}, {261,0},
         {310,1}, {311,0}, {340,128}, {341,0}, {355,128}, {356,0},
         {370,1}, {371,0}, {420,512}, {421,0}, {755,2}, {756,0},
         {806,128}, {936,129}, {937,128}, {1095,0}, {1203,129},
@@ -79,7 +103,7 @@ int main(void){
     fclose(symbols);
     assert(oam && oam+544<131072);
     int clipped=0,extra=0;
-    for(frames=0;frames<2100;frames++){
+    for(frames=0;frames<2400;frames++){
         if(frames==inputs[index][0]) keys=inputs[index++][1];
         if(extended && frames==preview[extra][0]) keys=preview[extra++][1];
         retro_run();

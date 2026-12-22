@@ -62,7 +62,7 @@ int main(int argc,char **argv){
     int frozen=0;
     int rows=symbol("rows"), need=symbol("need"), steps=symbol("steps");
     int input[1060]={0};
-    input[180]=8;
+    input[180]=input[230]=8;
     if(!levels) input[211]=8;
     input[260]=2;
     input[280]=1;
@@ -82,7 +82,7 @@ int main(int argc,char **argv){
             audio=fopen("film0.pcm","wb");
             assert(movie && audio);
         }
-        for(frames=0;frames<(skip?skip+90:4720);frames++){
+        for(frames=0;frames<(skip?skip+480:5100);frames++){
             if(skip && frames==skip)assert(ram[symbol("cinema")]);
             keys=(frames==180 || (skip && frames==skip))?8:0;
             if(!skip && frames==4400)assert(ram[symbol("cinema")]);

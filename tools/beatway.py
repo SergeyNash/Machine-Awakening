@@ -12,9 +12,10 @@ def generate(layout,write,Room,tile,asm,header):
     for i,name in enumerate(('ТАКТ','БАС','БЕГ')):
         cells=layout(Room('TUNNEL'),7+i,True)
         hud=[[95]*32 for _ in range(32)]
-        write(hud,1,1,"4/8   5/8");write(hud,5,1,">",1)
+        write(hud,1,1,'РАЗГОН',1)
+        write(hud,10,1,str(i+10)+'/12')
         write(hud,1,2,'ПУЛЬС',1)
-        write(hud,9,2,str(i+1)+'/3 '+name,1)
+        write(hud,10,2,name,1)
         steps(hud,write,4)
         if i==0:
             for y in range(24,28):

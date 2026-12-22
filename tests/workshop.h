@@ -3,7 +3,7 @@ static void workshop(unsigned char *ram){
     int recovery=symbol("recovery"),support=symbol("support"),done=symbol("clearTime");
     int pulse=symbol("pulse"),sub=symbol("frameInBeat"),mix=symbol("mix"),edit=symbol("editing");
     int started=0,back=0,seen=0,second=0,failed=0,fail=!!getenv("SHOP_FAIL");
-    for(int n=0;n<4000;n++,frames++){
+    for(int n=0;n<4700;n++,frames++){
         int r=ram[room],x=ram[cx]+256*ram[cx+1],s=ram[support],y=(ram[cy]+256*ram[cy+1])/8;
         int m=ram[mode],t=26*(ram[pulse]&3)+ram[sub];
         keys=0;

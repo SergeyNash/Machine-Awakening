@@ -5,7 +5,9 @@ v = np.memmap('film0.raw', mode='r', dtype='<u2').reshape(-1,224,256)
 a = np.fromfile('film0.pcm','<i2').reshape(-1,2)
 black = np.where(v[:,30:170:4,::4].mean(axis=(1,2))<50)[0]
 cuts = np.split(black,np.where(np.diff(black)>1)[0]+1)
-assert len(cuts)==13
+# After the title, two navigation pages precede gameplay.
+assert len(cuts)>=13
+cuts=cuts[:13]
 starts = [int(c[-1])+1 for c in cuts]
 print('Cuts',starts)
 assert min(np.diff(starts))>=358 and max(np.diff(starts))<366

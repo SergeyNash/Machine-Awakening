@@ -35,7 +35,7 @@ static void finishCampaign(unsigned char *ram){
     for(int i=0;i<67;i++)sum=sum*33+save[i];
     assert(sum==(save[67]+256*save[68]));
     retro_reset();
-    for(int j=0;j<320;j++){keys=j==180?8:0;retro_run();}
+    for(int j=0;j<320;j++){keys=(j==180||j==230)?8:0;retro_run();}
     assert(save[2]==8 && ram[room]==22 && !ram[symbol("cinema")]);
     assert(!memcmp(save+3,ram+symbol("mix"),56));
     puts("PASS all campaign transitions and final SRAM");

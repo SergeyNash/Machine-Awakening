@@ -12,9 +12,10 @@ def generate(layout,write,Room,tile,asm,header):
         ('ЛИФТ',248,[(11,'ЛИФТ'),(37,'ПОТОК'),(55,'ВЫХОД >')])]):
         cells=layout(Room('TUNNEL'),7+i,True)
         hud=[[95]*32 for _ in range(32)]
-        write(hud,1,1,"2/8   3/8");write(hud,5,1,">",1)
+        write(hud,1,1,'РЕАКТОР',1)
+        write(hud,10,1,str(i+10)+'/12')
         write(hud,1,2,'ЛИНИЯ',1)
-        write(hud,10,2,str(i+1)+'/3 '+name)
+        write(hud,10,2,name)
         for y in range(24,28):
             cells[y][16:end//8]=[95]*(end//8-16)
         cells[24][15]=cells[24][end//8]=4

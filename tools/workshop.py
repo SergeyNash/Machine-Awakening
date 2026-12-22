@@ -14,7 +14,9 @@ def generate(layout,write,Room,tile,asm,header):
             cells=layout(Room('TUNNEL'),(4 if wing else 7)+i,True)
             hud=[[95]*32 for _ in range(32)]
             steps(hud,write,8 if wing else 4)
-            write(hud,1,1,'1/8');write(hud,5,1,('ПРИВОД ','РЕЛЕ ')[wing]+str(i+1),1);write(hud,5+len(('ПРИВОД ','РЕЛЕ ')[wing])+1,1,'/3')
+            write(hud,1,1,'РЕМЦЕХ',1)
+            write(hud,10,1,str(4+3*wing+i)+'/12')
+            write(hud,1,2,('ЗАЛ ПРИВОДОВ','РЕЛЕЙНАЯ')[wing],1)
             for y in range(28,32): cells[y]=[95]*64
             if not i:
                 write(cells,1,10,'X ПУЛЬТ',1)
@@ -34,7 +36,7 @@ def generate(layout,write,Room,tile,asm,header):
             data.extend(pack('<2048H',*(v for p in (0,32) for row in cells for v in row[p:p+32])))
             data.extend(pack('<1024H',*(v|0x2000 for row in hud for v in row)))
         hud=[[95]*32 for _ in range(32)]
-        write(hud,8,2,('ПРИВОД ГОТОВ','РЕЛЕ ГОТОВО')[wing],1)
+        write(hud,8,2,('ПРИВОД ГОТОВ','РЕЛЕЙНАЯ ГОТОВА')[wing],1)
         data.extend(pack('<1024H',*(v|0x2000 for row in hud for v in row)))
         Path('build/'+label+'.bin').write_bytes(data)
         asm.append(f'.section "{label}" superfree\n{label}:\n.incbin "build/{label}.bin"\n.ends')
